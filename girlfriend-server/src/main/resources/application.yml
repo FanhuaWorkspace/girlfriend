@@ -49,4 +49,19 @@ logging:
       console: ecs
 
 app:
-  version: 0.1.0
+  version: ${APP_VERSION:0.1.0}
+  debug:
+    enabled: ${APP_DEBUG_ENABLED:false}
+  encryption:
+    key: ${APP_ENCRYPTION_KEY:}
+  emotion:
+    enabled: ${EMOTION_ENABLED:true}
+  conversation:
+    recent-limit: ${CONVERSATION_RECENT_LIMIT:20}
+    max-context-chars: ${CONVERSATION_MAX_CONTEXT_CHARS:6000}
+  llm:
+    seed:
+      enabled: ${LLM_SEED_ENABLED:true}
+      base-url: ${LLM_BASE_URL:https://api.deepseek.com}
+      model: ${LLM_MODEL:deepseek-flash}
+      api-key: ${LLM_API_KEY:}

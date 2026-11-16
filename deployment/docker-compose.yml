@@ -49,6 +49,13 @@ services:
       SERVER_PORT: 60001
       SERVER_ADDRESS: 0.0.0.0
       APP_VERSION: ${APP_TAG:-local}
+      APP_DEBUG_ENABLED: ${APP_DEBUG_ENABLED:-false}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY}
+      EMOTION_ENABLED: ${EMOTION_ENABLED:-true}
+      LLM_SEED_ENABLED: ${LLM_SEED_ENABLED:-true}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+      LLM_API_KEY: ${LLM_API_KEY}
       TZ: UTC
     ports:
       - "127.0.0.1:60001:60001"

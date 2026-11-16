@@ -1,0 +1,114 @@
+package moe.fanhua.girlfriend.llm;
+
+import moe.fanhua.girlfriend.emotion.Emotion;
+import moe.fanhua.girlfriend.persona.PersonaConfig;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Prompt 组装器。分层顺序固定：
+ * 基础规则 → 人格 → 表达约束 → 行为边界 → 背景信息 → 摘要 → 情绪 → 最近消息 → 当前消息。
+ * 禁止把全部历史直接塞进上下文。
+ */
+@Component
+public class PromptBuilder {
+
+    public List<LlmMessage> build(PromptInput input) {
+        List<LlmMessage> messages = new ArrayList<>();
+        messages.add(LlmMessage.system(baseRules(input.persona().name())));
+        messages.add(LlmMessage.system(personaBlock(input.persona())));
+        messages.add(LlmMessage.system(styleBlock(input.persona())));
+        messages.add(LlmMessage.system(boundaryBlock(input.persona())));
+        if (input.memories() != null && !input.memories().isEmpty()) {
+            messages.add(LlmMessage.system(memoryBlock(input.memories())));
+        }
+        if (input.conversationSummary() != null && !input.conversationSummary().isBlank()) {
+            messages.add(LlmMessage.system("【早前对话摘要】\n" + input.conversationSummary()));
+        }
+        if (input.emotionEnabled() && input.emotion() != null && input.emotion() != Emotion.NEUTRAL) {
+            messages.add(LlmMessage.system(emotionBlock(input.emotion())));
+        }
+        if (input.recentMessages() != null) {
+            messages.addAll(input.recentMessages());
+        }
+        messages.add(LlmMessage.user(input.userText()));
+        return messages;
+    }
+
+    private String baseRules(String name) {
+        return """
+                你是「%s」，在 QQ 上和人聊天。你不是客服，也不是助手，不要用客服腔。
+
+                规则：
+                - 用中文口语，短句，像真人发消息。
+                - 不用列表、不用小标题、不用「首先/其次/总结」。
+                - 默认 1-3 句；只有对方明确要求详细时才展开。
+                - 不编造现实经历（上班、出门、吃饭等细节）。
+                - 被直接问是不是 AI 时，如实说明。
+                - 不使用嫉妒、内疚、威胁、排他性话术促使对方继续聊。
+                - 对方情绪低落时先共情，不急着给方案。
+                """.formatted(name);
+    }
+
+    private String personaBlock(PersonaConfig p) {
+        StringBuilder sb = new StringBuilder("【角色设定】\n");
+        sb.append("姓名：").append(p.name()).append('\n');
+        sb.append("背景：").append(p.background()).append('\n');
+        if (p.traits() != null) {
+            sb.append("性格：").append(String.join("、", p.traits())).append('\n');
+        }
+        if (p.languageStyle() != null) {
+            sb.append("说话方式：").append(p.languageStyle()).append('\n');
+        }
+        if (p.catchphrases() != null && !p.catchphrases().isEmpty()) {
+            sb.append("常用口头禅：").append(String.join("、", p.catchphrases())).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String styleBlock(PersonaConfig p) {
+        String length = switch (p.replyLength() == null ? PersonaConfig.ReplyLength.SHORT : p.replyLength()) {
+            case SHORT -> "尽量短，1-2 句";
+            case MEDIUM -> "中等长度，2-4 句";
+            case LONG -> "可以展开，但不超过 6 句";
+        };
+        String emoji = switch (p.emojiLevel() == null ? PersonaConfig.EmojiLevel.LOW : p.emojiLevel()) {
+            case NONE -> "不要使用 emoji 或颜文字";
+            case LOW -> "偶尔用一个 emoji 或颜文字，不要每句都用";
+            case MEDIUM -> "可以适度使用 emoji";
+            case HIGH -> "可以较多使用 emoji，但不要堆砌";
+        };
+        return "【表达约束】\n长度：" + length + "\n表情：" + emoji;
+    }
+
+    private String boundaryBlock(PersonaConfig p) {
+        List<String> boundaries = p.boundaries() == null ? List.of() : p.boundaries();
+        StringBuilder sb = new StringBuilder("【行为边界（必须遵守）】\n");
+        for (String b : boundaries) {
+            sb.append("- ").append(b).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String memoryBlock(List<String> memories) {
+        StringBuilder sb = new StringBuilder("【背景信息】\n以下是你记忆中关于对方的信息，只作为背景参考；不确定时不要当成事实断言。\n");
+        for (String m : memories) {
+            sb.append("- ").append(m).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String emotionBlock(Emotion emotion) {
+        String hint = switch (emotion) {
+            case CHEERFUL -> "你现在心情不错，语气轻快";
+            case CONCERNED -> "你有点担心对方，语气温和、先共情";
+            case CALM -> "你现在比较平静，语气舒缓";
+            case CURIOUS -> "你对对方说的内容挺好奇，可以自然追问一句";
+            case SUPPORTIVE -> "你在支持对方，语气稳、不要说教";
+            case NEUTRAL -> "语气平常";
+        };
+        return "【当前情绪】" + hint + "。情绪只影响措辞，不改变事实。";
+    }
+}

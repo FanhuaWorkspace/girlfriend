@@ -19,12 +19,15 @@ import java.util.Map;
 public class SystemController {
 
     private final JdbcTemplate jdbcTemplate;
+    private final moe.fanhua.girlfriend.llm.LlmProviderService providerService;
     private final String version;
     private final Instant startedAt = Instant.now();
 
     public SystemController(JdbcTemplate jdbcTemplate,
+                            moe.fanhua.girlfriend.llm.LlmProviderService providerService,
                             @Value("${app.version:0.1.0}") String version) {
         this.jdbcTemplate = jdbcTemplate;
+        this.providerService = providerService;
         this.version = version;
     }
 
@@ -32,8 +35,9 @@ public class SystemController {
     public ApiResponse<Map<String, Object>> health() {
         Map<String, Object> components = new LinkedHashMap<>();
         boolean dbUp = checkDatabase();
+        boolean llmConfigured = providerService.hasEnabledProvider();
         components.put("database", dbUp ? "UP" : "DOWN");
-        components.put("llm", "NOT_CONFIGURED");
+        components.put("llm", llmConfigured ? "CONFIGURED" : "NOT_CONFIGURED");
         components.put("gateway", "DISCONNECTED");
 
         Map<String, Object> data = new LinkedHashMap<>();

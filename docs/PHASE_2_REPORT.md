@@ -145,7 +145,9 @@ scripts/{deploy.sh,deploy.ps1}
 | 3.7 | 情绪六态 + 可关闭 |
 | 3.8 | Mock LLM 全链路测试 + 异常分支 |
 
-**需要你提供**：LLM API 的 Base URL、模型名、API Key（OpenAI 兼容）。没有 Key 也能先跑 Mock 完成 3.1–3.6，真实调用等你给。
+**需要你提供**：LLM API 的 Base URL、模型名、API Key（OpenAI 兼容）。
+
+> **2026-11-16 已获取并实测**：Base URL `https://api.deepseek.com`，API 模型 id **`deepseek-flash`**（展示名 DeepSeek-V4.1-Flash；注意 `deepseek-v4.1-flash` 不是合法 id）。实测响应 1.57s，usage 132 tokens（含 65 reasoning tokens），上下文窗口 1,048,576，最大输出 393,216，支持图片输入。响应含独立 `reasoning_content` 字段，Phase 3 只落库 `content`，reasoning token 计入用量统计。
 
 ---
 
