@@ -3,8 +3,7 @@
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot  = Split-Path -Parent $PSScriptRoot
-$Key       = Join-Path $env:USERPROFILE '.ssh\id_ed25519'
-$Target    = 'fanhua@173.231.39.200'
+$Target    = 'girlfriend'          # ~/.ssh/config 里的别名（走 IPv6，避免 IPv4 链路不稳）
 $RemoteDir = '~/projects/girlfriend'
 $Jar       = Join-Path $RepoRoot 'girlfriend-server\target\girlfriend-server-0.1.0-SNAPSHOT.jar'
 $MavenRepo = 'D:\maven-repo'
@@ -21,14 +20,14 @@ try {
 }
 
 Write-Host '[2/4] 上传产物' -ForegroundColor Cyan
-& ssh -i $Key -o BatchMode=yes $Target "mkdir -p $RemoteDir/deployment $RemoteDir/scripts"
-& scp -i $Key -o BatchMode=yes $Jar "${Target}:${RemoteDir}/deployment/app.jar"
-& scp -i $Key -o BatchMode=yes (Join-Path $RepoRoot 'deployment\docker-compose.yml') "${Target}:${RemoteDir}/deployment/"
-& scp -i $Key -o BatchMode=yes (Join-Path $RepoRoot 'deployment\Dockerfile') "${Target}:${RemoteDir}/deployment/"
-& scp -i $Key -o BatchMode=yes (Join-Path $RepoRoot 'scripts\deploy.sh') "${Target}:${RemoteDir}/scripts/"
+& ssh -o BatchMode=yes $Target "mkdir -p $RemoteDir/deployment $RemoteDir/scripts"
+& scp -o BatchMode=yes $Jar "${Target}:${RemoteDir}/deployment/app.jar"
+& scp -o BatchMode=yes (Join-Path $RepoRoot 'deployment\docker-compose.yml') "${Target}:${RemoteDir}/deployment/"
+& scp -o BatchMode=yes (Join-Path $RepoRoot 'deployment\Dockerfile') "${Target}:${RemoteDir}/deployment/"
+& scp -o BatchMode=yes (Join-Path $RepoRoot 'scripts\deploy.sh') "${Target}:${RemoteDir}/scripts/"
 
 Write-Host '[3/4] 服务器重建' -ForegroundColor Cyan
-& ssh -i $Key -o BatchMode=yes $Target "chmod +x $RemoteDir/scripts/deploy.sh && $RemoteDir/scripts/deploy.sh"
+& ssh -o BatchMode=yes $Target "chmod +x $RemoteDir/scripts/deploy.sh && $RemoteDir/scripts/deploy.sh"
 
 Write-Host '[4/4] 公网验证' -ForegroundColor Cyan
 & curl.exe -s --max-time 15 'https://services.fanhua.moe/gf/api/v1/system/health'
