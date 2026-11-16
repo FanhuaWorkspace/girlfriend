@@ -254,10 +254,10 @@ flowchart LR
 
 | 组件 | 内存上限 | 说明 |
 |---|---|---|
-| girlfriend-app | 768 MB | `-Xmx512m -XX:MaxMetaspaceSize=192m` |
-| mysql | 512 MB | `innodb_buffer_pool_size=256m` |
-| napcat | 256 MB | Node 进程 |
-| 合计新增 | **≈1.5 GB** | 现有可用 2.3 GB + 2.5 GB swap，留有余量 |
+| girlfriend-app | 768 MB | `-XX:MaxRAMPercentage=70`（实测常驻约 182 MB） |
+| mysql | 800 MB | `innodb_buffer_pool_size=256m`（实测约 438 MB） |
+| napcat | 256 MB | Node 进程（Phase 5 加入） |
+| 合计上限 | **≈1.8 GB** | 宿主 3.8 GB，Mailu 约 1.2 GB；实测可用余量约 1.5 GB + 2.5 GB swap |
 
 ---
 
