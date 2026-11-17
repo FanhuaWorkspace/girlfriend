@@ -33,6 +33,8 @@ const newTask = reactive({
   weekday: 'MON',
   runAt: '',
   messageTemplate: '',
+  generationMode: 'TEMPLATE',
+  aiPrompt: '',
 });
 const newProvider = reactive({ name: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: '' });
 const passwordForm = reactive({ currentPassword: '', newPassword: '' });
@@ -205,7 +207,13 @@ async function createTask() {
     if (!newTask.messageTemplate.trim()) {
       throw new Error('请填写消息内容');
     }
-    const payload = { type: newTask.type, messageTemplate: newTask.messageTemplate, timezone: 'Asia/Shanghai' };
+    const payload = {
+      type: newTask.type,
+      messageTemplate: newTask.messageTemplate,
+      timezone: 'Asia/Shanghai',
+      generationMode: newTask.generationMode,
+      aiPrompt: newTask.aiPrompt || null,
+    };
     if (newTask.type === 'ONCE') {
       payload.runAt = new Date(newTask.runAt || defaultRunAt()).toISOString();
     } else {
@@ -523,7 +531,18 @@ watch(view, (v) => {
               <label v-if="newTask.type !== 'ONCE'">时间<input v-model="newTask.time" type="time" /></label>
               <label v-else>发送时间<input v-model="newTask.runAt" type="datetime-local" :placeholder="defaultRunAt()" /></label>
             </div>
-            <label>消息内容<input v-model="newTask.messageTemplate" placeholder="例如：早上好，今天也要好好吃饭。" /></label>
+            <label>消息内容<input v-model="newTask.messageTemplate" placeholder="固定模板；AI 模式下作为兜底" /></label>
+            <div class="grid">
+              <label>消息来源
+                <select v-model="newTask.generationMode">
+                  <option value="TEMPLATE">固定模板</option>
+                  <option value="AI">AI 生成（按人格和最近聊天写）</option>
+                </select>
+              </label>
+              <label v-if="newTask.generationMode === 'AI'">这次想表达什么（可空）
+                <input v-model="newTask.aiPrompt" placeholder="例如：关心一下他最近的项目进度" />
+              </label>
+            </div>
             <div class="row">
               <button class="primary" @click="createTask">创建任务</button>
               <button class="ghost mini" @click="toggleGlobalPause">{{ globalPaused ? '恢复全局发送' : '全局暂停' }}</button>
@@ -535,6 +554,7 @@ watch(view, (v) => {
             <div class="row between">
               <div>
                 <span class="tag">{{ describeSchedule(t) }}</span>
+                <span class="tag" :class="t.generationMode === 'AI' ? '' : 'warn'">{{ t.generationMode === 'AI' ? 'AI 生成' : '固定模板' }}</span>
                 <span class="tag" :class="taskStatus(t) === '运行中' ? '' : 'warn'">{{ taskStatus(t) }}</span>
               </div>
               <div class="row">

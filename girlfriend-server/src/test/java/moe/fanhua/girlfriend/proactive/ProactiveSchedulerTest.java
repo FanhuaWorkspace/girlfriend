@@ -3,6 +3,7 @@ package moe.fanhua.girlfriend.proactive;
 import moe.fanhua.girlfriend.conversation.UserEntity;
 import moe.fanhua.girlfriend.conversation.UserRepository;
 import moe.fanhua.girlfriend.gateway.MessagingGateway;
+import moe.fanhua.girlfriend.gateway.OutboundMessage;
 import moe.fanhua.girlfriend.gateway.SendResult;
 import moe.fanhua.girlfriend.system.SystemConfigService;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,8 @@ class ProactiveSchedulerTest {
     private UserRepository userRepository;
     private MessagingGateway gateway;
     private SystemConfigService configService;
+    private ProactiveMessageGenerator messageGenerator;
+    private moe.fanhua.girlfriend.conversation.ConversationService conversationService;
     private ProactiveScheduler scheduler;
 
     @BeforeEach
@@ -44,8 +47,11 @@ class ProactiveSchedulerTest {
         userRepository = mock(UserRepository.class);
         gateway = mock(MessagingGateway.class);
         configService = mock(SystemConfigService.class);
+        messageGenerator = mock(ProactiveMessageGenerator.class);
+        conversationService = mock(moe.fanhua.girlfriend.conversation.ConversationService.class);
 
-        scheduler = new ProactiveScheduler(taskRepository, logRepository, userRepository, gateway, configService);
+        scheduler = new ProactiveScheduler(taskRepository, logRepository, userRepository, gateway,
+                configService, messageGenerator, conversationService);
         ReflectionTestUtils.setField(scheduler, "maxRetries", 1);
         ReflectionTestUtils.setField(scheduler, "selfId", "2142954009");
 
@@ -164,8 +170,7 @@ class ProactiveSchedulerTest {
     }
 
     @Test
-    void selfRecipientIsSkipped() {
-        UserEntity botUser = mock(UserEntity.class);
+    void selfRecipientIsSkipped() {        UserEntity botUser = mock(UserEntity.class);
         when(botUser.getExternalId()).thenReturn("2142954009");
         when(userRepository.findById(anyLong())).thenReturn(Optional.of(botUser));
 
@@ -181,6 +186,47 @@ class ProactiveSchedulerTest {
         assertThat(captor.getValue().getReason()).isEqualTo("SELF_RECIPIENT");
     }
 
+    private ScheduledTaskEntity aiTask() {
+        return ScheduledTaskEntity.create("pid-ai", 1L, TaskType.DAILY, "0 0 9 * * *",
+                null, "Asia/Shanghai", "兜底模板", "AI", "关心一下对方", Instant.now().minusSeconds(60));
+    }
+
+    @Test
+    void aiModeUsesGeneratedText() {
+        ProactiveScheduler spyScheduler = spy(scheduler);
+        org.mockito.Mockito.doReturn(false).when(spyScheduler).inQuietHours(any(), any());
+        when(gateway.send(any())).thenReturn(SendResult.ok());
+        when(messageGenerator.generate(anyLong(), any())).thenReturn("嘿，最近怎么样？");
+
+        spyScheduler.execute(aiTask(), Instant.now());
+
+        ArgumentCaptor<OutboundMessage> sent = ArgumentCaptor.forClass(OutboundMessage.class);
+        verify(gateway).send(sent.capture());
+        assertThat(sent.getValue().text()).isEqualTo("嘿，最近怎么样？");
+
+        ArgumentCaptor<ScheduledTaskLogEntity> captor = ArgumentCaptor.forClass(ScheduledTaskLogEntity.class);
+        verify(logRepository).save(captor.capture());
+        assertThat(captor.getValue().getReason()).isEqualTo("AI_GENERATED");
+    }
+
+    @Test
+    void aiFailureFallsBackToTemplate() {
+        ProactiveScheduler spyScheduler = spy(scheduler);
+        org.mockito.Mockito.doReturn(false).when(spyScheduler).inQuietHours(any(), any());
+        when(gateway.send(any())).thenReturn(SendResult.ok());
+        when(messageGenerator.generate(anyLong(), any())).thenReturn(null);
+
+        spyScheduler.execute(aiTask(), Instant.now());
+
+        ArgumentCaptor<OutboundMessage> sent = ArgumentCaptor.forClass(OutboundMessage.class);
+        verify(gateway).send(sent.capture());
+        assertThat(sent.getValue().text()).isEqualTo("兜底模板");
+
+        ArgumentCaptor<ScheduledTaskLogEntity> captor = ArgumentCaptor.forClass(ScheduledTaskLogEntity.class);
+        verify(logRepository).save(captor.capture());
+        assertThat(captor.getValue().getReason()).isEqualTo("AI_FALLBACK_TEMPLATE");
+    }
+
     @Test
     void scanProcessesDueTasks() {                when(gateway.send(any())).thenReturn(SendResult.ok());
         when(taskRepository
@@ -192,5 +238,6 @@ class ProactiveSchedulerTest {
         verify(taskRepository).findByEnabledTrueAndPausedFalseAndNextRunAtLessThanEqualOrderByNextRunAtAsc(any());
     }
 }
+
 
 

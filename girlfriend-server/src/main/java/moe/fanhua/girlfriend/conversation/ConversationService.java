@@ -86,8 +86,28 @@ public class ConversationService {
         this.tx = tx;
     }
 
-    /** 归档当前会话，下一条消息会开启新会话（调试/测试用，验证记忆隔离）。 */
-    @org.springframework.transaction.annotation.Transactional
+    /**
+     * 记录一条系统主动发出的助手消息，使其进入对话历史（否则下一轮模型看不到自己说过什么）。
+     */
+    public void recordAssistantMessage(Long userId, String text, String metadataJson) {
+        if (userId == null || text == null || text.isBlank()) {
+            return;
+        }
+        tx.executeWithoutResult(status -> {
+            ConversationEntity conversation = conversationRepository
+                    .findFirstByUserIdAndStatusOrderByLastMessageAtDesc(userId, "ACTIVE")
+                    .orElseGet(() -> conversationRepository.save(new ConversationEntity(
+                            newPublicId(), userId, personaService.activeEntity().getId(), "QQ")));
+            MessageEntity entity = MessageEntity.assistant(conversation.getId(), text, metadataJson);
+            // 主动消息是发送成功后写入的，直接标为已发送
+            entity.markSent();
+            messageRepository.save(entity);
+            conversation.touch(Instant.now());
+            conversationRepository.save(conversation);
+        });
+    }
+
+    /** 归档当前会话，下一条消息会开启新会话（调试/测试用，验证记忆隔离）。 */    @org.springframework.transaction.annotation.Transactional
     public boolean archiveActive(String channel, String senderId) {
         return userRepository.findByChannelAndExternalId(channel, senderId)
                 .flatMap(u -> conversationRepository

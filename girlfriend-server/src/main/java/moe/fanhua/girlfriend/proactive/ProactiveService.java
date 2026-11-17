@@ -50,12 +50,22 @@ public class ProactiveService {
 
     @Transactional
     public TaskView create(String type, String cronExpr, Instant runAt, String timezone, String template) {
+        return create(type, cronExpr, runAt, timezone, template, "TEMPLATE", null);
+    }
+
+    @Transactional
+    public TaskView create(String type, String cronExpr, Instant runAt, String timezone, String template,
+                           String generationMode, String aiPrompt) {
         Long userId = currentUserId();
         if (userId == null) {
             throw new BusinessException(ErrorCode.CONFLICT, "还没有任何用户，无法创建任务");
         }
         if (template == null || template.isBlank() || template.length() > 500) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "messageTemplate 必填且不超过 500 字");
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "messageTemplate 必填且不超过 500 字（AI 模式下作为兜底）");
+        }
+        String mode = normalizeMode(generationMode);
+        if (aiPrompt != null && aiPrompt.length() > 255) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "aiPrompt 不超过 255 字");
         }
         TaskType taskType = parseType(type);
         String zone = timezone == null || timezone.isBlank() ? "Asia/Shanghai" : timezone;
@@ -82,18 +92,40 @@ public class ProactiveService {
         }
 
         ScheduledTaskEntity entity = ScheduledTaskEntity.create(
-                newPublicId(), userId, taskType, cronExpr, runAt, zone, template, next);
+                newPublicId(), userId, taskType, cronExpr, runAt, zone, template, mode, aiPrompt, next);
         return TaskView.of(taskRepository.save(entity));
     }
 
     @Transactional
     public TaskView update(String publicId, String cronExpr, String template) {
+        return update(publicId, cronExpr, template, null, null, null);
+    }
+
+    @Transactional
+    public TaskView update(String publicId, String cronExpr, String template,
+                           String generationMode, String aiPrompt, Boolean paused) {
         ScheduledTaskEntity task = find(publicId);
         if (template != null && !template.isBlank()) {
             if (template.length() > 500) {
                 throw new BusinessException(ErrorCode.VALIDATION_FAILED, "messageTemplate 不超过 500 字");
             }
             task.setTemplate(template);
+        }
+        if (generationMode != null && !generationMode.isBlank()) {
+            task.setGenerationMode(normalizeMode(generationMode));
+        }
+        if (aiPrompt != null) {
+            if (aiPrompt.length() > 255) {
+                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "aiPrompt 不超过 255 字");
+            }
+            task.setAiPrompt(aiPrompt);
+        }
+        if (paused != null) {
+            if (paused) {
+                task.pause();
+            } else if (task.getNextRunAt() != null) {
+                task.resume();
+            }
         }
         if (cronExpr != null && !cronExpr.isBlank()) {
             Instant next = computeNext(cronExpr, task.getTimezone(), Instant.now());
@@ -104,6 +136,17 @@ public class ProactiveService {
             task.setNextRunAt(next);
         }
         return TaskView.of(taskRepository.save(task));
+    }
+
+    private String normalizeMode(String generationMode) {
+        if (generationMode == null || generationMode.isBlank()) {
+            return "TEMPLATE";
+        }
+        String mode = generationMode.trim().toUpperCase();
+        if (!"TEMPLATE".equals(mode) && !"AI".equals(mode)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "generationMode 只能是 TEMPLATE 或 AI");
+        }
+        return mode;
     }
 
     @Transactional

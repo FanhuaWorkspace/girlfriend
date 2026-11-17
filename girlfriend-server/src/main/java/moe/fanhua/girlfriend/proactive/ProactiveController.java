@@ -23,10 +23,12 @@ public class ProactiveController {
         this.service = service;
     }
 
-    public record CreateRequest(String type, String cronExpr, Instant runAt, String timezone, String messageTemplate) {
+    public record CreateRequest(String type, String cronExpr, Instant runAt, String timezone,
+                                String messageTemplate, String generationMode, String aiPrompt) {
     }
 
-    public record UpdateRequest(String cronExpr, String messageTemplate) {
+    public record UpdateRequest(String cronExpr, String messageTemplate,
+                                String generationMode, String aiPrompt, Boolean paused) {
     }
 
     @GetMapping
@@ -37,12 +39,13 @@ public class ProactiveController {
     @PostMapping
     public ApiResponse<TaskView> create(@RequestBody CreateRequest request) {
         return ApiResponse.ok(service.create(request.type(), request.cronExpr(), request.runAt(),
-                request.timezone(), request.messageTemplate()));
+                request.timezone(), request.messageTemplate(), request.generationMode(), request.aiPrompt()));
     }
 
     @PutMapping("/{publicId}")
     public ApiResponse<TaskView> update(@PathVariable String publicId, @RequestBody UpdateRequest request) {
-        return ApiResponse.ok(service.update(publicId, request.cronExpr(), request.messageTemplate()));
+        return ApiResponse.ok(service.update(publicId, request.cronExpr(), request.messageTemplate(),
+                request.generationMode(), request.aiPrompt(), request.paused()));
     }
 
     @PostMapping("/{publicId}/pause")

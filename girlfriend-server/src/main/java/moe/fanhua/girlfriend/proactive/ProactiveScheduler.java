@@ -38,6 +38,8 @@ public class ProactiveScheduler {
     private final UserRepository userRepository;
     private final MessagingGateway gateway;
     private final SystemConfigService configService;
+    private final ProactiveMessageGenerator messageGenerator;
+    private final moe.fanhua.girlfriend.conversation.ConversationService conversationService;
 
     @Value("${app.proactive.max-retries:3}")
     private int maxRetries;
@@ -49,12 +51,16 @@ public class ProactiveScheduler {
                               ScheduledTaskLogRepository logRepository,
                               UserRepository userRepository,
                               MessagingGateway gateway,
-                              SystemConfigService configService) {
+                              SystemConfigService configService,
+                              ProactiveMessageGenerator messageGenerator,
+                              moe.fanhua.girlfriend.conversation.ConversationService conversationService) {
         this.taskRepository = taskRepository;
         this.logRepository = logRepository;
         this.userRepository = userRepository;
         this.gateway = gateway;
         this.configService = configService;
+        this.messageGenerator = messageGenerator;
+        this.conversationService = conversationService;
     }
 
     @Scheduled(fixedDelayString = "${app.proactive.scan-interval-ms:30000}", initialDelay = 20000)
@@ -117,16 +123,44 @@ public class ProactiveScheduler {
             return;
         }
 
-        SendResult result = sendWithRetry(user.getExternalId(), task.getMessageTemplate());
+        String text = task.getMessageTemplate();
+        String note = null;
+        if (task.isAiGenerated()) {
+            String generated = messageGenerator.generate(task.getUserId(), task.getAiPrompt());
+            if (generated != null && !generated.isBlank()) {
+                text = generated;
+                note = "AI_GENERATED";
+            } else {
+                // 生成失败也要发出去：回退到模板，并在日志里标注
+                note = "AI_FALLBACK_TEMPLATE";
+            }
+        }
+        if (text == null || text.isBlank()) {
+            logRepository.save(ScheduledTaskLogEntity.of(task.getId(), scheduledAt, "SKIPPED", "NO_CONTENT", null));
+            advance(task, scheduledAt);
+            return;
+        }
+
+        SendResult result = sendWithRetry(user.getExternalId(), text);
         if (result.success()) {
-            logRepository.save(ScheduledTaskLogEntity.of(task.getId(), scheduledAt, "SENT", null, null));
+            logRepository.save(ScheduledTaskLogEntity.of(task.getId(), scheduledAt, "SENT", note, null));
+            // 主动消息也写入对话历史，保证下一轮上下文连贯
+            try {
+                java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+                meta.put("proactive", true);
+                meta.put("taskId", task.getPublicId());
+                meta.put("generationMode", task.getGenerationMode());
+                conversationService.recordAssistantMessage(task.getUserId(), text,
+                        moe.fanhua.girlfriend.common.json.JsonCodec.write(meta));
+            } catch (RuntimeException ex) {
+                log.warn("record proactive message failed taskId={} error={}", task.getId(), ex.getMessage());
+            }
         } else {
             logRepository.save(ScheduledTaskLogEntity.of(
                     task.getId(), scheduledAt, "FAILED", trim(result.errorCode()), null));
         }
         task.markRun(now);
-        advance(task, scheduledAt);
-    }
+        advance(task, scheduledAt);    }
 
     private SendResult sendWithRetry(String recipient, String text) {
         SendResult result = null;

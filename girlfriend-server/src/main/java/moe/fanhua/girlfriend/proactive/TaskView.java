@@ -12,6 +12,8 @@ public record TaskView(
         Instant runAt,
         String timezone,
         String messageTemplate,
+        String generationMode,
+        String aiPrompt,
         boolean enabled,
         boolean paused,
         Instant nextRunAt,
@@ -19,7 +21,7 @@ public record TaskView(
 
     public static TaskView of(ScheduledTaskEntity e) {
         return new TaskView(e.getPublicId(), e.getType().name(), e.getCronExpr(), e.getRunAt(),
-                e.getTimezone(), e.getMessageTemplate(), e.isEnabled(), e.isPaused(),
-                e.getNextRunAt(), e.getLastRunAt());
+                e.getTimezone(), e.getMessageTemplate(), e.getGenerationMode(), e.getAiPrompt(),
+                e.isEnabled(), e.isPaused(), e.getNextRunAt(), e.getLastRunAt());
     }
 }

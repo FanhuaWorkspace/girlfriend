@@ -38,6 +38,12 @@ public class ScheduledTaskEntity {
     @Column(name = "message_template", nullable = false, columnDefinition = "text")
     private String messageTemplate;
 
+    @Column(name = "generation_mode", nullable = false, length = 16)
+    private String generationMode = "TEMPLATE";
+
+    @Column(name = "ai_prompt", length = 255)
+    private String aiPrompt;
+
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 
@@ -61,6 +67,12 @@ public class ScheduledTaskEntity {
 
     public static ScheduledTaskEntity create(String publicId, Long userId, TaskType type, String cronExpr,
                                              Instant runAt, String timezone, String template, Instant nextRunAt) {
+        return create(publicId, userId, type, cronExpr, runAt, timezone, template, "TEMPLATE", null, nextRunAt);
+    }
+
+    public static ScheduledTaskEntity create(String publicId, Long userId, TaskType type, String cronExpr,
+                                             Instant runAt, String timezone, String template,
+                                             String generationMode, String aiPrompt, Instant nextRunAt) {
         ScheduledTaskEntity e = new ScheduledTaskEntity();
         e.publicId = publicId;
         e.userId = userId;
@@ -69,6 +81,8 @@ public class ScheduledTaskEntity {
         e.runAt = runAt;
         e.timezone = timezone;
         e.messageTemplate = template;
+        e.generationMode = generationMode == null || generationMode.isBlank() ? "TEMPLATE" : generationMode;
+        e.aiPrompt = aiPrompt;
         e.enabled = true;
         e.paused = false;
         e.nextRunAt = nextRunAt;
@@ -107,6 +121,28 @@ public class ScheduledTaskEntity {
 
     public String getMessageTemplate() {
         return messageTemplate;
+    }
+
+    public String getGenerationMode() {
+        return generationMode;
+    }
+
+    public String getAiPrompt() {
+        return aiPrompt;
+    }
+
+    public boolean isAiGenerated() {
+        return "AI".equals(generationMode);
+    }
+
+    public void setGenerationMode(String generationMode) {
+        this.generationMode = generationMode;
+        this.updatedAt = Instant.now();
+    }
+
+    public void setAiPrompt(String aiPrompt) {
+        this.aiPrompt = aiPrompt;
+        this.updatedAt = Instant.now();
     }
 
     public boolean isEnabled() {
