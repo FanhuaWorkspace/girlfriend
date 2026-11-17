@@ -77,7 +77,8 @@ public class OneBotGateway implements MessagingGateway {
     @Override
     public GatewayStatus status() {
         Instant last = lastEventAt;
-        boolean connected = last != null && last.isAfter(Instant.now().minus(Duration.ofMinutes(15)));
+        // 30 分钟内有事件即视为在线：正常聊天间隔可能超过 15 分钟，窗口太小会误报未连接
+        boolean connected = last != null && last.isAfter(Instant.now().minus(Duration.ofMinutes(30)));
         return new GatewayStatus("onebot", connected, selfId, last,
                 connected ? "receiving events" : "no recent event");
     }

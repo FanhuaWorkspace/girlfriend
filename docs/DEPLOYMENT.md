@@ -89,6 +89,8 @@ docker compose --profile qq up -d napcat
 
 ```nginx
 location ^~ /gf/ {
+    limit_req zone=gf_limit burst=40 nodelay;
+    limit_req_status 429;
     proxy_pass http://127.0.0.1:60001;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -98,6 +100,12 @@ location ^~ /gf/ {
     proxy_read_timeout 120s;
     client_max_body_size 10m;
 }
+```
+
+限流 zone 定义在 `/etc/nginx/conf.d/gf-limit.conf`：
+
+```nginx
+limit_req_zone $binary_remote_addr zone=gf_limit:10m rate=20r/s;
 ```
 
 修改前先备份，改后必须 `nginx -t && systemctl reload nginx`。

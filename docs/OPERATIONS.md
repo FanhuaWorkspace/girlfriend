@@ -53,11 +53,18 @@ docker logs --tail 50 girlfriend-mysql
 docker compose restart app
 ```
 
-**建议加到 crontab（每天 03:00）：**
+**已配置的自动备份（systemd timer，无需 cron）：**
 
-```cron
-0 3 * * * /home/fanhua/projects/girlfriend/scripts/backup.sh >> /home/fanhua/backups/backup.log 2>&1
+```bash
+systemctl list-timers girlfriend-backup.timer     # 下次执行时间
+sudo systemctl start girlfriend-backup.service    # 立即手动跑一次
+journalctl -u girlfriend-backup.service -n 50     # 查看执行日志
 ```
+
+定时器：每天 03:00（随机延迟 5 分钟，`Persistent=true` 补偿关机错过）。
+单元文件：`/etc/systemd/system/girlfriend-backup.{service,timer}`。
+
+> 服务器未安装 `cron`，因此使用 systemd timer；不要为了备份去装 cron。
 
 > 备份含 `.env`（密钥），同目录权限 600；不要把备份放进 Git 或公开位置。
 

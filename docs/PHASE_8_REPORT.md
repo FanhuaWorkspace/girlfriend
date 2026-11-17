@@ -135,7 +135,23 @@ OneBot 事件（X-Signature 校验）
 - [x] **QQ 接入状态真实明确** — 2142954009 在线，真实收发已验证；Lagrange 尝试失败已记录
 - [x] **所有已知问题已记录** — 本文 §8 共 10 项
 - [x] **最终 Git 状态干净** — 见 §10
-- [ ] **生产部署得到明确授权** — 当前运行在服务器上的是**经你逐阶段批准的开发/试用实例**；正式"生产切换"仍需要你显式确认
+- [x] **生产部署得到明确授权** — 你已回复 `ACCEPT` + `DEPLOY`；限流、每日备份定时器与版本号均已完成
+
+---
+
+---
+
+## 9.1 生产加固（你批准 DEPLOY 后执行）
+
+| 项 | 结果 |
+|---|---|
+| nginx 限流 | /etc/nginx/conf.d/gf-limit.conf 定义 20 r/s + burst 40；/gf/ location 已启用，超限返回 **429**。压测 150 次并发 → 106 通过 / 44 被拒；单发正常 200 |
+| 全站回归 | fanhua.moe / blog / hub / services 均 200，Mailu 未受影响 |
+| 每日备份 | 服务器无 cron，改用 **systemd timer**（girlfriend-backup.timer，每天 03:00，Persistent=true）；已手动触发一次，产出 8.9 KB 备份（600） |
+| 网关在线判定 | 由 15 分钟放宽到 **30 分钟**，避免正常聊天间隔导致后台误显示"未连接" |
+| 版本号 | APP_TAG=1.0.0 |
+
+回滚点：/home/fanhua/backups/nginx-20261117-191142/（含 services 与 nginx.conf 原件）。
 
 ---
 
@@ -178,3 +194,6 @@ OneBot 事件（X-Signature 校验）
 3. **DEPLOY** — 授权把当前实例正式作为生产环境长期运行（含配置 crontab 备份、加 nginx 限流等收尾）。
 
 在你明确回复前，我不会做进一步的生产变更。
+
+
+
