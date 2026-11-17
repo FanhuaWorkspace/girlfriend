@@ -130,7 +130,7 @@ curl -X PUT https://services.fanhua.moe/gf/api/v1/system/config \
   -d '{"key":"proactive.daily_limit","value":"9999999"}'
 ```
 
-可改的键（白名单）：proactive.daily_limit / proactive.quiet_start / proactive.quiet_end / proactive.global_paused / motion.enabled。
+可改的键（白名单）：`proactive.daily_limit` / `proactive.quiet_start` / `proactive.quiet_end` / `proactive.global_paused` / `emotion.enabled`。
 
 改动**立即生效**（调度器每次扫描都读库），无需重启应用。
 
