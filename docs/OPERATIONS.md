@@ -132,9 +132,31 @@ docker exec girlfriend-mysql mysql -u... -e "select username from girlfriend.adm
 
 ---
 
-## 5. 安全运维
+### 磁盘占用与镜像清理
 
-| 项 | 做法 |
+每次发布都会生成一个新镜像（约 700 MB）。实测多次发布后磁盘一度降到 5.5 GB 可用。
+
+`ash
+# 查看占用
+docker system df
+df -h /
+
+# 清理旧的应用镜像（保留正在运行的那个）
+CURRENT=$(docker inspect girlfriend-app --format '{{.Image}}')
+docker images --format '{{.ID}}' | while read -r id; do
+  [ "$id" != "${CURRENT#sha256:}" ] || continue
+  docker inspect "$id" --format '{{index .RepoTags 0}}' 2>/dev/null | grep -q girlfriend-app && docker rmi -f "$id"
+done
+
+# 清理构建缓存
+docker builder prune -f
+`
+
+清理后实测：33 GB 盘从 84% 降到 68%（可用 5.5 GB → 11 GB）。
+
+---
+
+## 5. 安全运维| 项 | 做法 |
 |---|---|
 | 轮换 LLM Key | 后台「模型」页更新即可，无需重启 |
 | 轮换 JWT 密钥 | 改 `APP_JWT_SECRET` 并重启 app（所有会话失效） |
@@ -152,3 +174,4 @@ docker exec girlfriend-mysql mysql -u... -e "select username from girlfriend.adm
 3. **记忆抽取是规则实现**：口语化表达可能漏抽。
 4. **NapCat 已停更**：协议端失效时需切换其他 OneBot 11 实现（网关层无需改动）。
 5. **无自动告警**：异常需要人工看健康接口或日志。
+
