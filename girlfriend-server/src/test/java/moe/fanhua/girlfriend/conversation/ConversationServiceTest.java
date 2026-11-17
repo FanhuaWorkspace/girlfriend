@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -41,6 +42,8 @@ class ConversationServiceTest {
     private EmotionService emotionService;
     private PromptBuilder promptBuilder;
     private LlmGateway llmGateway;
+    private moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
+    private moe.fanhua.girlfriend.memory.MemoryService memoryService;
     private TransactionTemplate tx;
     private ConversationService service;
 
@@ -57,6 +60,8 @@ class ConversationServiceTest {
         emotionService = mock(EmotionService.class);
         promptBuilder = mock(PromptBuilder.class);
         llmGateway = mock(LlmGateway.class);
+        memoryRetriever = mock(moe.fanhua.girlfriend.memory.MemoryRetriever.class);
+        memoryService = mock(moe.fanhua.girlfriend.memory.MemoryService.class);
         tx = mock(TransactionTemplate.class);
 
         doAnswer(inv -> {
@@ -72,7 +77,8 @@ class ConversationServiceTest {
         }).when(tx).executeWithoutResult(any());
 
         service = new ConversationService(userRepository, conversationRepository, messageRepository,
-                summaryRepository, personaService, emotionService, promptBuilder, llmGateway, tx);
+                summaryRepository, personaService, emotionService, promptBuilder, llmGateway,
+                memoryRetriever, memoryService, tx);
         ReflectionTestUtils.setField(service, "recentLimit", 20);
         ReflectionTestUtils.setField(service, "maxContextChars", 6000);
 
@@ -101,6 +107,7 @@ class ConversationServiceTest {
         when(messageRepository.findByConversationIdOrderByOccurredAtDescIdDesc(anyLong(), any()))
                 .thenReturn(List.of());
         when(summaryRepository.findByConversationId(anyLong())).thenReturn(Optional.empty());
+        when(memoryRetriever.retrieve(any(), anyString(), anyInt())).thenReturn(List.of());
     }
 
     @Test

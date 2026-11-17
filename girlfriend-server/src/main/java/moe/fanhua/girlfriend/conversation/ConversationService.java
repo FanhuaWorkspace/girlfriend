@@ -47,6 +47,8 @@ public class ConversationService {
     private final EmotionService emotionService;
     private final PromptBuilder promptBuilder;
     private final LlmGateway llmGateway;
+    private final moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
+    private final moe.fanhua.girlfriend.memory.MemoryService memoryService;
     private final TransactionTemplate tx;
 
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
@@ -65,6 +67,8 @@ public class ConversationService {
                                EmotionService emotionService,
                                PromptBuilder promptBuilder,
                                LlmGateway llmGateway,
+                               moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever,
+                               moe.fanhua.girlfriend.memory.MemoryService memoryService,
                                TransactionTemplate tx) {
         this.userRepository = userRepository;
         this.conversationRepository = conversationRepository;
@@ -74,11 +78,26 @@ public class ConversationService {
         this.emotionService = emotionService;
         this.promptBuilder = promptBuilder;
         this.llmGateway = llmGateway;
+        this.memoryRetriever = memoryRetriever;
+        this.memoryService = memoryService;
         this.tx = tx;
     }
 
-    public ReplyResult handle(InboundMessage message) {
-        if (message.text() == null || message.text().isBlank()) {
+    /** 归档当前会话，下一条消息会开启新会话（调试/测试用，验证记忆隔离）。 */
+    @org.springframework.transaction.annotation.Transactional
+    public boolean archiveActive(String channel, String senderId) {
+        return userRepository.findByChannelAndExternalId(channel, senderId)
+                .flatMap(u -> conversationRepository
+                        .findFirstByUserIdAndStatusOrderByLastMessageAtDesc(u.getId(), "ACTIVE"))
+                .map(c -> {
+                    c.archive();
+                    conversationRepository.save(c);
+                    return true;
+                })
+                .orElse(false);
+    }
+
+    public ReplyResult handle(InboundMessage message) {        if (message.text() == null || message.text().isBlank()) {
             return new ReplyResult(null, "", false, false, 0);
         }
         String lockKey = message.channel() + ":" + message.senderId();
@@ -114,9 +133,10 @@ public class ConversationService {
                 .orElse(null);
 
         Emotion emotion = emotionService.update(conversation.getId(), message.text());
+        List<String> memories = memoryRetriever.retrieve(conversation.getUserId(), message.text(), 5);
 
         PromptInput promptInput = new PromptInput(
-                config, summary, List.of(), recent, message.text(), emotion, emotionService.isEnabled());
+                config, summary, memories, recent, message.text(), emotion, emotionService.isEnabled());
         List<LlmMessage> prompt = promptBuilder.build(promptInput);
 
         String reply;
@@ -151,6 +171,14 @@ public class ConversationService {
             conversation.touch(Instant.now());
             conversationRepository.save(conversation);
         });
+
+        // 候选记忆抽取：规则实现、开销极小，放在回复之后且失败不影响回复
+        try {
+            memoryService.extractAndSave(conversation.getUserId(), conversation.getId(),
+                    message.text(), message.externalId());
+        } catch (RuntimeException ex) {
+            log.warn("memory extraction failed conversationId={} error={}", conversation.getId(), ex.getMessage());
+        }
 
         long latency = System.currentTimeMillis() - started;
         return new ReplyResult(conversation.getPublicId(), reply, degraded, false, latency);

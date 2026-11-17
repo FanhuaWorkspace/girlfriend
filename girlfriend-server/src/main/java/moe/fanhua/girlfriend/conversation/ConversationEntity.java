@@ -82,4 +82,9 @@ public class ConversationEntity {
         this.lastMessageAt = at;
         this.updatedAt = Instant.now();
     }
+
+    public void archive() {
+        this.status = "ARCHIVED";
+        this.updatedAt = Instant.now();
+    }
 }

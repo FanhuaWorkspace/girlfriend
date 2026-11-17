@@ -22,7 +22,7 @@ public class DebugChatController {
         this.conversationService = conversationService;
     }
 
-    public record ChatRequest(String text, String senderId, String messageId) {
+    public record ChatRequest(String text, String senderId, String messageId, Boolean reset) {
     }
 
     @PostMapping("/chat")
@@ -31,6 +31,9 @@ public class DebugChatController {
                 ? "debug-user" : request.senderId();
         String messageId = request.messageId() == null || request.messageId().isBlank()
                 ? null : request.messageId();
+        if (Boolean.TRUE.equals(request.reset())) {
+            conversationService.archiveActive(InboundMessage.CHANNEL_QQ, sender);
+        }
         InboundMessage message = new InboundMessage(
                 InboundMessage.CHANNEL_QQ, messageId, sender, "debug", request.text(), java.time.Instant.now());
         return ApiResponse.ok(conversationService.handle(message));
