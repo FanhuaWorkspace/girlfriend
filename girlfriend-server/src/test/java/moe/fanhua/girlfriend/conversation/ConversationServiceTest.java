@@ -44,6 +44,7 @@ class ConversationServiceTest {
     private LlmGateway llmGateway;
     private moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
     private moe.fanhua.girlfriend.memory.MemoryService memoryService;
+    private SummarizationService summarizationService;
     private TransactionTemplate tx;
     private ConversationService service;
 
@@ -62,6 +63,7 @@ class ConversationServiceTest {
         llmGateway = mock(LlmGateway.class);
         memoryRetriever = mock(moe.fanhua.girlfriend.memory.MemoryRetriever.class);
         memoryService = mock(moe.fanhua.girlfriend.memory.MemoryService.class);
+        summarizationService = mock(SummarizationService.class);
         tx = mock(TransactionTemplate.class);
 
         doAnswer(inv -> {
@@ -78,7 +80,7 @@ class ConversationServiceTest {
 
         service = new ConversationService(userRepository, conversationRepository, messageRepository,
                 summaryRepository, personaService, emotionService, promptBuilder, llmGateway,
-                memoryRetriever, memoryService, tx);
+                memoryRetriever, memoryService, summarizationService, tx);
         ReflectionTestUtils.setField(service, "recentLimit", 20);
         ReflectionTestUtils.setField(service, "maxContextChars", 6000);
 

@@ -59,7 +59,22 @@
 3. 网关层保持协议无关：换成 Lagrange、LLOneBot 或未来官方接口时，业务代码不变。
 4. 若账号被封或协议端失效，回退顺序：Lagrange.Core → MockGateway（功能演示模式）。
 
-## 6. 待用户确认
+## 6. 备选方案实测结论（Lagrange.Core）
+
+**结论：当前不可用，已回滚到 NapCat。**
+
+| 项 | 结果 |
+|---|---|
+| 镜像来源 | 官方 GHCR `ghcr.io/lagrangedev/lagrange.onebot` 已不可拉取；改用 `eric1008818/lagrange.onebot:edge`（2024-04 构建） |
+| 启动 | 可以启动并输出二维码 |
+| 关键报错 | `Signature Service is not available, login may be failed` |
+| 实际扫码 | 用户在 QQ 侧扫码被拒绝/提示风险 |
+| 原因判断 | ① 该版本依赖第三方签名服务（SignServerUrl），未配置；② 客户端协议版本为 2024-04，与当前 QQ 服务端不兼容 |
+| 处置 | 停止并删除 Lagrange 容器，恢复 NapCat；网关代码零改动（同为 OneBot 11） |
+
+**这次尝试反而验证了架构价值**：切换协议端只改部署，不改一行业务代码。
+
+## 7. 待用户确认
 
 - [ ] 确认接受上述风险与专用小号策略
 - [ ] 确认后续若被封号，不要求恢复该账号数据

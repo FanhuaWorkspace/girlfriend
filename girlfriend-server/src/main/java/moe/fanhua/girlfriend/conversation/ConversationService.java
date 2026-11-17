@@ -49,6 +49,7 @@ public class ConversationService {
     private final LlmGateway llmGateway;
     private final moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
     private final moe.fanhua.girlfriend.memory.MemoryService memoryService;
+    private final SummarizationService summarizationService;
     private final TransactionTemplate tx;
 
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
@@ -69,6 +70,7 @@ public class ConversationService {
                                LlmGateway llmGateway,
                                moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever,
                                moe.fanhua.girlfriend.memory.MemoryService memoryService,
+                               SummarizationService summarizationService,
                                TransactionTemplate tx) {
         this.userRepository = userRepository;
         this.conversationRepository = conversationRepository;
@@ -80,6 +82,7 @@ public class ConversationService {
         this.llmGateway = llmGateway;
         this.memoryRetriever = memoryRetriever;
         this.memoryService = memoryService;
+        this.summarizationService = summarizationService;
         this.tx = tx;
     }
 
@@ -181,6 +184,15 @@ public class ConversationService {
         } catch (RuntimeException ex) {
             log.warn("memory extraction failed conversationId={} error={}", conversation.getId(), ex.getMessage());
         }
+
+        // 会话摘要：异步执行，失败不影响回复（会额外消耗一次模型调用）
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                summarizationService.summarizeIfNeeded(conversation.getId());
+            } catch (RuntimeException ex) {
+                log.warn("summary failed conversationId={} error={}", conversation.getId(), ex.getMessage());
+            }
+        });
 
         long latency = System.currentTimeMillis() - started;
         return new ReplyResult(conversation.getPublicId(), reply, degraded, false, latency, assistantMessageId);
