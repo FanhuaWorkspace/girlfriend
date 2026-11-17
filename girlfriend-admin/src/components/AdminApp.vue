@@ -22,6 +22,7 @@ const candidates = ref([]);
 const providers = ref([]);
 const tasks = ref([]);
 const taskLogs = ref({});
+const globalPaused = ref(false);
 const audit = ref([]);
 
 const newTask = reactive({ type: 'DAILY', cronExpr: '0 0 9 * * *', runAt: '', messageTemplate: '' });
@@ -103,6 +104,7 @@ async function loadView() {
       providers.value = await api('/llm/providers');
     } else if (view.value === 'tasks') {
       tasks.value = await api('/tasks');
+      globalPaused.value = await api('/tasks/global-paused');
     } else if (view.value === 'audit') {
       audit.value = await api('/audit');
     }
@@ -196,6 +198,35 @@ async function taskAction(task, action) {
 async function loadTaskLogs(task) {
   try {
     taskLogs.value[task.publicId] = await api(`/tasks/${task.publicId}/logs`);
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function toggleGlobalPause() {
+  try {
+    await api(`/tasks/${globalPaused.value ? 'global-resume' : 'global-pause'}`, { method: 'POST' });
+    globalPaused.value = await api('/tasks/global-paused');
+    flash(globalPaused.value ? '已全局暂停' : '已恢复发送');
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+function taskStatus(t) {
+  if (!t.enabled) return '已结束';
+  if (t.paused) return '已暂停';
+  return '运行中';
+}
+
+async function saveProvider(p) {
+  try {
+    await api(`/llm/providers/${p.publicId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ baseUrl: p.baseUrl, model: p.model, enabled: p.enabled }),
+    });
+    flash('模型配置已保存');
+    await loadView();
   } catch (e) {
     error.value = e.message;
   }
@@ -338,16 +369,30 @@ watch(view, (v) => {
 
         <section v-else-if="view === 'models'">
           <h2>模型</h2>
+          <p class="hint">Key 只以掩码展示；修改 Base URL / 模型名后点保存立即生效。</p>
           <div v-for="p in providers" :key="p.publicId" class="card wide">
-            <div><strong>{{ p.name }}</strong> · {{ p.baseUrl }}</div>
-            <div>模型：{{ p.model }}</div>
-            <div>Key：{{ p.apiKeyMasked }}</div>
-            <div>超时 {{ p.timeoutMs }}ms · 重试 {{ p.maxRetries }} · {{ p.enabled ? '启用' : '停用' }}</div>
+            <div class="row">
+              <strong>{{ p.name }}</strong>
+              <span class="tag">{{ p.enabled ? '启用' : '停用' }}</span>
+              <span class="sub">Key：{{ p.apiKeyMasked }}</span>
+            </div>
+            <label>Base URL<input v-model="p.baseUrl" /></label>
+            <label>模型名<input v-model="p.model" /></label>
+            <div class="row">
+              <label class="inline"><input type="checkbox" v-model="p.enabled" /> 启用</label>
+              <button class="primary" @click="saveProvider(p)">保存</button>
+            </div>
+            <div class="sub">超时 {{ p.timeoutMs }}ms · 重试 {{ p.maxRetries }}</div>
           </div>
         </section>
 
         <section v-else-if="view === 'tasks'">
           <h2>主动任务</h2>
+          <div class="row">
+            <span class="tag" :class="globalPaused ? 'warn' : ''">{{ globalPaused ? '全局已暂停' : '全局运行中' }}</span>
+            <button class="mini" @click="toggleGlobalPause">{{ globalPaused ? '恢复全局' : '全局暂停' }}</button>
+            <span class="sub">每日上限默认 3 条，静默时段 23:00–08:00</span>
+          </div>
           <div class="row">
             <select v-model="newTask.type">
               <option value="DAILY">每天</option><option value="WEEKLY">每周</option><option value="ONCE">一次性</option>
@@ -358,10 +403,16 @@ watch(view, (v) => {
             <button class="primary" @click="createTask">创建</button>
           </div>
           <div v-for="t in tasks" :key="t.publicId" class="card wide">
-            <div><span class="tag">{{ t.type }}</span> {{ t.messageTemplate }}</div>
-            <div class="sub">下次：{{ t.nextRunAt || '—' }} · 上次：{{ t.lastRunAt || '—' }} · {{ t.enabled ? '启用' : '已结束' }} {{ t.paused ? '/ 已暂停' : '' }}</div>
             <div class="row">
-              <button class="mini ghost" @click="taskAction(t, t.paused ? 'resume' : 'pause')">{{ t.paused ? '恢复' : '暂停' }}</button>
+              <span class="tag">{{ t.type }}</span>
+              <span class="tag" :class="taskStatus(t) === '运行中' ? '' : 'warn'">{{ taskStatus(t) }}</span>
+              <span class="grow">{{ t.messageTemplate }}</span>
+            </div>
+            <div class="sub">下次：{{ t.nextRunAt || '—' }} · 上次：{{ t.lastRunAt || '—' }}</div>
+            <div class="row">
+              <button v-if="t.enabled" class="mini ghost" @click="taskAction(t, t.paused ? 'resume' : 'pause')">
+                {{ t.paused ? '恢复' : '暂停' }}
+              </button>
               <button class="mini ghost" @click="loadTaskLogs(t)">日志</button>
               <button class="mini ghost" @click="taskAction(t, 'delete')">删除</button>
             </div>
@@ -418,6 +469,9 @@ button.mini { padding: 3px 8px; font-size: 12px; }
 .sub { font-size: 12px; color: #6b7280; }
 .hint { color: #6b7280; font-size: 13px; }
 .tag { display: inline-block; background: #eef2ff; color: #4338ca; border-radius: 4px; padding: 1px 6px; font-size: 12px; margin-right: 6px; }
+.tag.warn { background: #fff7ed; color: #b45309; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+label.inline input { width: auto; margin: 0; }
 .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .grow { flex: 1; }
 .banner { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }

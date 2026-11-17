@@ -39,8 +39,8 @@
 | 人格 | `GET/PUT /personas/active`（字段可编辑、保存即升版本） |
 | 对话 | `/conversations` + `/conversations/{id}/messages` |
 | 记忆 | `/memories?status=ACTIVE`、`/memories/candidates`、approve/reject/delete |
-| 模型 | `/llm/providers`（Key 仅掩码） |
-| 主动任务 | `/tasks` CRUD + 暂停/恢复 + 日志 |
+| 模型 | `/llm/providers`（Key 仅掩码；**Base URL / 模型名可编辑并保存**） |
+| 主动任务 | `/tasks` CRUD + 暂停/恢复 + 日志 + **全局暂停开关** + 状态徽标 |
 | 审计 | `/audit` |
 
 构建方式：Astro 静态产物（`base=/gf/admin`）打包进 jar 的 `static/admin/`，由 Spring 转发 `/admin` → `/admin/index.html`，随应用一起发布，无需单独部署前端。
