@@ -47,6 +47,7 @@ class ProactiveSchedulerTest {
 
         scheduler = new ProactiveScheduler(taskRepository, logRepository, userRepository, gateway, configService);
         ReflectionTestUtils.setField(scheduler, "maxRetries", 1);
+        ReflectionTestUtils.setField(scheduler, "selfId", "2142954009");
 
         when(configService.globalPaused()).thenReturn(false);
         when(configService.dailyLimit()).thenReturn(3);
@@ -163,8 +164,25 @@ class ProactiveSchedulerTest {
     }
 
     @Test
-    void scanProcessesDueTasks() {
-        when(taskRepository
+    void selfRecipientIsSkipped() {
+        UserEntity botUser = mock(UserEntity.class);
+        when(botUser.getExternalId()).thenReturn("2142954009");
+        when(userRepository.findById(anyLong())).thenReturn(Optional.of(botUser));
+
+        ProactiveScheduler spyScheduler = spy(scheduler);
+        org.mockito.Mockito.doReturn(false).when(spyScheduler).inQuietHours(any(), any());
+
+        spyScheduler.execute(task(TaskType.DAILY), Instant.now());
+
+        verify(gateway, never()).send(any());
+        ArgumentCaptor<ScheduledTaskLogEntity> captor = ArgumentCaptor.forClass(ScheduledTaskLogEntity.class);
+        verify(logRepository).save(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo("SKIPPED");
+        assertThat(captor.getValue().getReason()).isEqualTo("SELF_RECIPIENT");
+    }
+
+    @Test
+    void scanProcessesDueTasks() {        when(taskRepository
                 .findByEnabledTrueAndPausedFalseAndNextRunAtLessThanEqualOrderByNextRunAtAsc(any()))
                 .thenReturn(List.of(task(TaskType.DAILY)));
 

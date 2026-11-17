@@ -2,7 +2,6 @@ package moe.fanhua.girlfriend.memory;
 
 import moe.fanhua.girlfriend.common.api.ErrorCode;
 import moe.fanhua.girlfriend.common.exception.BusinessException;
-import moe.fanhua.girlfriend.conversation.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -22,21 +21,19 @@ public class MemoryService {
 
     private final MemoryRepository repository;
     private final MemoryExtractor extractor;
-    private final UserRepository userRepository;
+    private final moe.fanhua.girlfriend.conversation.PrimaryUserResolver primaryUserResolver;
 
-    public MemoryService(MemoryRepository repository, MemoryExtractor extractor, UserRepository userRepository) {
+    public MemoryService(MemoryRepository repository, MemoryExtractor extractor,
+                         moe.fanhua.girlfriend.conversation.PrimaryUserResolver primaryUserResolver) {
         this.repository = repository;
         this.extractor = extractor;
-        this.userRepository = userRepository;
+        this.primaryUserResolver = primaryUserResolver;
     }
 
-    /** v1 单用户：取第一个用户作为记忆归属。 */
+    /** v1 单用户：取"真正的用户"（排除机器人自己的账号）。 */
     @Transactional(readOnly = true)
     public Long currentUserId() {
-        return userRepository.findAll(PageRequest.of(0, 1)).stream()
-                .findFirst()
-                .map(u -> u.getId())
-                .orElse(null);
+        return primaryUserResolver.resolve().orElse(null);
     }
 
     /** 从一条用户消息抽取候选；重复内容不重复入库。 */

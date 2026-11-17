@@ -42,6 +42,9 @@ public class ProactiveScheduler {
     @Value("${app.proactive.max-retries:3}")
     private int maxRetries;
 
+    @Value("${app.gateway.onebot.self-id:}")
+    private String selfId;
+
     public ProactiveScheduler(ScheduledTaskRepository taskRepository,
                               ScheduledTaskLogRepository logRepository,
                               UserRepository userRepository,
@@ -103,6 +106,13 @@ public class ProactiveScheduler {
         UserEntity user = userRepository.findById(task.getUserId()).orElse(null);
         if (user == null) {
             logRepository.save(ScheduledTaskLogEntity.of(task.getId(), scheduledAt, "SKIPPED", "NO_USER", null));
+            advance(task, scheduledAt);
+            return;
+        }
+        // 防御：收件人不能是机器人自己（曾因调试数据把任务挂到自号上，导致"发送成功"但用户收不到）
+        if (selfId != null && !selfId.isBlank() && selfId.trim().equals(user.getExternalId())) {
+            logRepository.save(ScheduledTaskLogEntity.of(
+                    task.getId(), scheduledAt, "SKIPPED", "SELF_RECIPIENT", null));
             advance(task, scheduledAt);
             return;
         }

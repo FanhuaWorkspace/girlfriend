@@ -1,7 +1,6 @@
 package moe.fanhua.girlfriend.memory;
 
 import moe.fanhua.girlfriend.common.exception.BusinessException;
-import moe.fanhua.girlfriend.conversation.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +21,9 @@ class MemoryServiceTest {
     @BeforeEach
     void setUp() {
         repository = mock(MemoryRepository.class);
-        service = new MemoryService(repository, new MemoryExtractor(), mock(UserRepository.class));
+        var resolver = mock(moe.fanhua.girlfriend.conversation.PrimaryUserResolver.class);
+        when(resolver.resolve()).thenReturn(java.util.Optional.of(1L));
+        service = new MemoryService(repository, new MemoryExtractor(), resolver);
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -113,3 +114,4 @@ class MemoryServiceTest {
         assertThat(service.enable("pid-1").status()).isEqualTo(MemoryStatus.ACTIVE.name());
     }
 }
+

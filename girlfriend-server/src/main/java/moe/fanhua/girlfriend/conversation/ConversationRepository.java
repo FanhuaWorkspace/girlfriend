@@ -12,4 +12,6 @@ public interface ConversationRepository extends JpaRepository<ConversationEntity
     List<ConversationEntity> findByUserIdAndStatusOrderByLastMessageAtDesc(Long userId, String status);
 
     Optional<ConversationEntity> findFirstByUserIdAndStatusOrderByLastMessageAtDesc(Long userId, String status);
+
+    java.util.List<ConversationEntity> findByStatusOrderByLastMessageAtDesc(String status);
 }

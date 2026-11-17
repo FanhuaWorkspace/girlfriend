@@ -2,9 +2,7 @@ package moe.fanhua.girlfriend.proactive;
 
 import moe.fanhua.girlfriend.common.api.ErrorCode;
 import moe.fanhua.girlfriend.common.exception.BusinessException;
-import moe.fanhua.girlfriend.conversation.UserRepository;
 import moe.fanhua.girlfriend.system.SystemConfigService;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,23 +21,22 @@ public class ProactiveService {
 
     private final ScheduledTaskRepository taskRepository;
     private final ScheduledTaskLogRepository logRepository;
-    private final UserRepository userRepository;
+    private final moe.fanhua.girlfriend.conversation.PrimaryUserResolver primaryUserResolver;
     private final SystemConfigService configService;
 
     public ProactiveService(ScheduledTaskRepository taskRepository,
                             ScheduledTaskLogRepository logRepository,
-                            UserRepository userRepository,
+                            moe.fanhua.girlfriend.conversation.PrimaryUserResolver primaryUserResolver,
                             SystemConfigService configService) {
         this.taskRepository = taskRepository;
         this.logRepository = logRepository;
-        this.userRepository = userRepository;
+        this.primaryUserResolver = primaryUserResolver;
         this.configService = configService;
     }
 
     @Transactional(readOnly = true)
     public Long currentUserId() {
-        return userRepository.findAll(PageRequest.of(0, 1)).stream()
-                .findFirst().map(u -> u.getId()).orElse(null);
+        return primaryUserResolver.resolve().orElse(null);
     }
 
     @Transactional(readOnly = true)
