@@ -72,3 +72,16 @@ app:
       base-url: ${ONEBOT_BASE_URL:http://napcat:3000}
       token: ${ONEBOT_TOKEN:}
       self-id: ${ONEBOT_SELF_ID:}
+  jwt:
+    secret: ${APP_JWT_SECRET:dev-only-jwt-secret-change-me}
+    ttl-seconds: ${APP_JWT_TTL:7200}
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:}
+  proactive:
+    scan-interval-ms: ${PROACTIVE_SCAN_INTERVAL_MS:30000}
+    max-retries: ${PROACTIVE_MAX_RETRIES:3}
+  summary:
+    min-messages: ${SUMMARY_MIN_MESSAGES:40}
+    chunk-size: ${SUMMARY_CHUNK_SIZE:20}
+    max-transcript-messages: ${SUMMARY_MAX_TRANSCRIPT:60}

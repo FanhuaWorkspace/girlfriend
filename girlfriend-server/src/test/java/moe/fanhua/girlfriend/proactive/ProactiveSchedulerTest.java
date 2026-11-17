@@ -182,7 +182,8 @@ class ProactiveSchedulerTest {
     }
 
     @Test
-    void scanProcessesDueTasks() {        when(taskRepository
+    void scanProcessesDueTasks() {                when(gateway.send(any())).thenReturn(SendResult.ok());
+        when(taskRepository
                 .findByEnabledTrueAndPausedFalseAndNextRunAtLessThanEqualOrderByNextRunAtAsc(any()))
                 .thenReturn(List.of(task(TaskType.DAILY)));
 
@@ -191,4 +192,5 @@ class ProactiveSchedulerTest {
         verify(taskRepository).findByEnabledTrueAndPausedFalseAndNextRunAtLessThanEqualOrderByNextRunAtAsc(any());
     }
 }
+
 

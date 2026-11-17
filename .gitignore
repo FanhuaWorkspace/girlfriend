@@ -41,3 +41,5 @@ desktop.ini
 node_modules/
 dist/
 .astro/
+.npm-cache/
+girlfriend-server/src/main/resources/static/admin/
