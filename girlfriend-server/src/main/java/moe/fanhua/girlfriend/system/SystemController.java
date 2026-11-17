@@ -20,14 +20,17 @@ public class SystemController {
 
     private final JdbcTemplate jdbcTemplate;
     private final moe.fanhua.girlfriend.llm.LlmProviderService providerService;
+    private final moe.fanhua.girlfriend.gateway.MessagingGateway gateway;
     private final String version;
     private final Instant startedAt = Instant.now();
 
     public SystemController(JdbcTemplate jdbcTemplate,
                             moe.fanhua.girlfriend.llm.LlmProviderService providerService,
+                            moe.fanhua.girlfriend.gateway.MessagingGateway gateway,
                             @Value("${app.version:0.1.0}") String version) {
         this.jdbcTemplate = jdbcTemplate;
         this.providerService = providerService;
+        this.gateway = gateway;
         this.version = version;
     }
 
@@ -38,7 +41,7 @@ public class SystemController {
         boolean llmConfigured = providerService.hasEnabledProvider();
         components.put("database", dbUp ? "UP" : "DOWN");
         components.put("llm", llmConfigured ? "CONFIGURED" : "NOT_CONFIGURED");
-        components.put("gateway", "DISCONNECTED");
+        components.put("gateway", gateway.status().connected() ? "CONNECTED" : "DISCONNECTED");
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("status", dbUp ? "UP" : "DOWN");

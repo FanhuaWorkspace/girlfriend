@@ -22,6 +22,7 @@ logs/
 *.log
 *.gz
 backups/
+.qr/
 
 # ---- IDE ----
 .idea/

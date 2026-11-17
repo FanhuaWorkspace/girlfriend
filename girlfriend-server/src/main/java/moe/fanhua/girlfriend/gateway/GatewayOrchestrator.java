@@ -1,0 +1,55 @@
+package moe.fanhua.girlfriend.gateway;
+
+import moe.fanhua.girlfriend.conversation.ConversationService;
+import moe.fanhua.girlfriend.conversation.InboundMessage;
+import moe.fanhua.girlfriend.conversation.MessageRepository;
+import moe.fanhua.girlfriend.conversation.ReplyResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * 网关编排：收消息 → 对话引擎 → 发送 → 回写发送状态。
+ * 业务核心不依赖网关，网关只依赖对话引擎的接口。
+ */
+@Service
+public class GatewayOrchestrator {
+
+    private static final Logger log = LoggerFactory.getLogger(GatewayOrchestrator.class);
+
+    private final ConversationService conversationService;
+    private final MessagingGateway gateway;
+    private final MessageRepository messageRepository;
+
+    public GatewayOrchestrator(ConversationService conversationService,
+                               MessagingGateway gateway,
+                               MessageRepository messageRepository) {
+        this.conversationService = conversationService;
+        this.gateway = gateway;
+        this.messageRepository = messageRepository;
+    }
+
+    public ReplyResult handle(InboundMessage message) {
+        ReplyResult result = conversationService.handle(message);
+        if (result.duplicate() || result.reply() == null || result.reply().isBlank()) {
+            return result;
+        }
+        SendResult sendResult = gateway.send(
+                new OutboundMessage(message.channel(), message.senderId(), result.reply()));
+        if (result.assistantMessageId() != null) {
+            messageRepository.findById(result.assistantMessageId()).ifPresent(entity -> {
+                if (sendResult.success()) {
+                    entity.markSent();
+                } else {
+                    entity.markFailed();
+                }
+                messageRepository.save(entity);
+            });
+        }
+        if (!sendResult.success()) {
+            log.warn("gateway send failed conversationId={} code={}",
+                    result.conversationPublicId(), sendResult.errorCode());
+        }
+        return result;
+    }
+}

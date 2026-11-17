@@ -56,10 +56,44 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
       LLM_API_KEY: ${LLM_API_KEY}
+      GATEWAY_TYPE: ${GATEWAY_TYPE:-mock}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+      ONEBOT_BASE_URL: ${ONEBOT_BASE_URL:-http://napcat:3000}
+      ONEBOT_TOKEN: ${ONEBOT_TOKEN}
+      ONEBOT_SELF_ID: ${ONEBOT_SELF_ID:-}
       TZ: UTC
     ports:
       - "127.0.0.1:60001:60001"
     mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # NapCat（OneBot 11 协议端）。默认不随 up 启动，需显式 --profile qq 或 up -d napcat。
+  # 注意：官方镜像 mlikiowa/napcat-docker 已下线，此处使用社区自动构建镜像（与官方同代码、同路径）。
+  napcat:
+    image: ${NAPCAT_IMAGE:-lmq8267/napcat:latest}
+    container_name: girlfriend-napcat
+    restart: unless-stopped
+    profiles: ["qq"]
+    # 容器内没有可用 GPU，Electron 会因 "GPU process isn't usable" 崩溃，必须禁用 GPU。
+    # 以 PID1 直接跑 launcher 会在本环境卡住，改用 setsid 后台启动 + tail 日志保持容器存活。
+    command:
+      - /bin/bash
+      - -c
+      - "cd /app && mkdir -p /app/napcat/cache && : > /app/napcat/launch.log && (setsid ./launcher.sh --disable-gpu --disable-gpu-compositing --disable-software-rasterizer --disable-dev-shm-usage >> /app/napcat/launch.log 2>&1 &) && exec tail -F /app/napcat/launch.log"
+    environment:
+      NAPCAT_UID: "1001"
+      NAPCAT_GID: "1001"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data/napcat/config:/app/napcat/config
+      - ./data/napcat/qq:/app/.config/QQ
+    ports:
+      - "127.0.0.1:6099:6099"
+    mem_limit: 512m
     logging:
       driver: json-file
       options:

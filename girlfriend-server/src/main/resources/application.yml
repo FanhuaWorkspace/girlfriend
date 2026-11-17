@@ -65,3 +65,10 @@ app:
       base-url: ${LLM_BASE_URL:https://api.deepseek.com}
       model: ${LLM_MODEL:deepseek-flash}
       api-key: ${LLM_API_KEY:}
+  gateway:
+    type: ${GATEWAY_TYPE:mock}
+    secret: ${GATEWAY_SECRET:}
+    onebot:
+      base-url: ${ONEBOT_BASE_URL:http://napcat:3000}
+      token: ${ONEBOT_TOKEN:}
+      self-id: ${ONEBOT_SELF_ID:}

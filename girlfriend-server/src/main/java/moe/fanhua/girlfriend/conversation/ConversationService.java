@@ -98,7 +98,7 @@ public class ConversationService {
     }
 
     public ReplyResult handle(InboundMessage message) {        if (message.text() == null || message.text().isBlank()) {
-            return new ReplyResult(null, "", false, false, 0);
+            return new ReplyResult(null, "", false, false, 0, null);
         }
         String lockKey = message.channel() + ":" + message.senderId();
         ReentrantLock lock = locks.computeIfAbsent(lockKey, k -> new ReentrantLock());
@@ -166,10 +166,12 @@ public class ConversationService {
 
         String finalReply = reply;
         String finalMetadata = metadata;
-        tx.executeWithoutResult(status -> {
-            messageRepository.save(MessageEntity.assistant(conversation.getId(), finalReply, finalMetadata));
+        Long assistantMessageId = tx.execute(status -> {
+            MessageEntity saved = messageRepository.save(
+                    MessageEntity.assistant(conversation.getId(), finalReply, finalMetadata));
             conversation.touch(Instant.now());
             conversationRepository.save(conversation);
+            return saved.getId();
         });
 
         // 候选记忆抽取：规则实现、开销极小，放在回复之后且失败不影响回复
@@ -181,7 +183,7 @@ public class ConversationService {
         }
 
         long latency = System.currentTimeMillis() - started;
-        return new ReplyResult(conversation.getPublicId(), reply, degraded, false, latency);
+        return new ReplyResult(conversation.getPublicId(), reply, degraded, false, latency, assistantMessageId);
     }
 
     private ConversationEntity resolveConversation(InboundMessage message) {

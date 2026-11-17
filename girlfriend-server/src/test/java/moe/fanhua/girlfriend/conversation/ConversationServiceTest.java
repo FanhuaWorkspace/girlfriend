@@ -108,6 +108,10 @@ class ConversationServiceTest {
                 .thenReturn(List.of());
         when(summaryRepository.findByConversationId(anyLong())).thenReturn(Optional.empty());
         when(memoryRetriever.retrieve(any(), anyString(), anyInt())).thenReturn(List.of());
+
+        MessageEntity savedMessage = mock(MessageEntity.class);
+        when(savedMessage.getId()).thenReturn(99L);
+        when(messageRepository.save(any())).thenReturn(savedMessage);
     }
 
     @Test
