@@ -39,6 +39,14 @@ class MemoryExtractorTest {
     }
 
     @Test
+    void extractsLearningStatement() {
+        assertThat(extractor.extract("我最近在学 Rust，想做个 CLI 工具"))
+                .anyMatch(x -> x.type() == MemoryType.FACT);
+        assertThat(extractor.extract("我在写一个博客系统"))
+                .anyMatch(x -> x.type() == MemoryType.FACT);
+    }
+
+    @Test
     void ignoresChitChat() {
         assertThat(extractor.extract("在吗")).isEmpty();
         assertThat(extractor.extract("哈哈哈哈")).isEmpty();

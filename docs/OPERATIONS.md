@@ -1,0 +1,147 @@
+# 运维手册（OPERATIONS）
+
+---
+
+## 1. 日常检查（1 分钟）
+
+```bash
+curl -s https://services.fanhua.moe/gf/api/v1/system/health
+# 期望：status=UP, database=UP, llm=CONFIGURED, gateway=CONNECTED
+
+docker ps --filter name=girlfriend --format 'table {{.Names}}\t{{.Status}}'
+docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'
+free -m | head -3
+df -h / | tail -1
+```
+
+| 指标 | 正常范围 | 异常处理 |
+|---|---|---|
+| 健康接口 | 200 且 `status=UP` | 见 §4 |
+| app 内存 | < 500 MB | 检查是否有异常大请求，必要时重启 |
+| 宿主机可用内存 | > 500 MB | 暂停主动任务、检查 Mailu |
+| 磁盘可用 | > 3 GB | 清理镜像/旧备份 |
+
+---
+
+## 2. 日志
+
+```bash
+docker logs --tail 100 girlfriend-app          # 应用
+docker logs --tail 100 girlfriend-napcat       # 协议端（含扫码/上报错误）
+docker logs --tail 50 girlfriend-mysql
+```
+
+日志为 ECS JSON，含 `traceId`；排查一次请求时用 traceId 串联。
+
+**日志里不会出现**：消息正文、LLM Key、QQ 密码。
+
+---
+
+## 3. 备份与恢复
+
+```bash
+# 手动备份
+~/projects/girlfriend/scripts/backup.sh
+# 产物：~/backups/girlfriend/girlfriend-<时间戳>.sql.gz（600）+ env-<时间戳>.bak
+
+# 恢复演练（不动生产库）
+~/projects/girlfriend/scripts/restore.sh <备份> --database girlfriend_verify --yes
+# 验证后删掉临时库
+
+# 真正恢复生产库（危险，需 --yes）
+~/projects/girlfriend/scripts/restore.sh <备份> --yes
+docker compose restart app
+```
+
+**建议加到 crontab（每天 03:00）：**
+
+```cron
+0 3 * * * /home/fanhua/projects/girlfriend/scripts/backup.sh >> /home/fanhua/backups/backup.log 2>&1
+```
+
+> 备份含 `.env`（密钥），同目录权限 600；不要把备份放进 Git 或公开位置。
+
+---
+
+## 4. 常见故障
+
+### 4.1 健康检查 `database=DOWN`
+
+```bash
+docker compose ps mysql
+docker logs --tail 50 girlfriend-mysql
+```
+MySQL 起不来通常是内存不足（`free -m`）。可临时停 napcat 释放内存。
+
+### 4.2 健康检查 `gateway=DISCONNECTED`
+
+`connected` 判定依赖 15 分钟内有事件。**有人聊天后会自动恢复**；若持续：
+```bash
+docker logs --tail 50 girlfriend-napcat | grep -a "接收\|401\|上报"
+```
+- 大量 401 → 检查 `ONEBOT_TOKEN` / `GATEWAY_SECRET` 是否与 NapCat 配置一致
+- 未登录 → 打开 WebUI 重新扫码
+
+### 4.3 NapCat 掉线/要求重新扫码
+
+```bash
+# 确认登录态是否还在
+sudo ls -la data/napcat/root-qq
+# 若为空：需要重新扫码（WebUI 6099）
+docker compose --profile qq restart napcat
+```
+登录态持久化在 `data/napcat/root-qq`，**不要删这个目录**。
+
+### 4.4 LLM 调用失败（回复变成兜底话术）
+
+```bash
+docker logs --tail 100 girlfriend-app | grep -a "llm call failed"
+```
+- `UNAUTHORIZED` → Key 失效，后台「模型」页更换
+- `TIMEOUT` / `UPSTREAM_5XX` → 上游问题，稍后自愈
+- 用量见后台「概览」或 `GET /api/v1/llm/usage?days=7`
+
+### 4.5 主动消息没发出去
+
+查后台「主动任务 → 日志」，`SKIPPED` 的原因含义：
+
+| reason | 含义 | 处理 |
+|---|---|---|
+| `GLOBAL_PAUSED` | 全局暂停 | 后台恢复 |
+| `QUIET_HOURS` | 静默时段（23:00–08:00） | 调整系统配置 |
+| `DAILY_LIMIT` | 当日已发满 3 条 | 等次日或调高上限 |
+| `SELF_RECIPIENT` | 收件人是机器人自己 | 数据异常，检查 `users` 表 |
+| `FAILED` | 发送失败（协议端问题） | 看网关日志 |
+
+### 4.6 后台登录不了
+
+```bash
+# 确认账号存在
+docker exec girlfriend-mysql mysql -u... -e "select username from girlfriend.admin_users;"
+# 忘记密码：改 .env 的 ADMIN_PASSWORD 不起作用（只在首次创建时生效），
+# 需要删除该账号再重建：
+#   DELETE FROM admin_users WHERE username='admin'; 然后重启 app
+```
+
+---
+
+## 5. 安全运维
+
+| 项 | 做法 |
+|---|---|
+| 轮换 LLM Key | 后台「模型」页更新即可，无需重启 |
+| 轮换 JWT 密钥 | 改 `APP_JWT_SECRET` 并重启 app（所有会话失效） |
+| 轮换数据库密码 | 改 `.env` + `ALTER USER`，然后重启 app 与 mysql |
+| 更新应用 | `scripts/deploy.ps1`；发布后立刻验健康接口 |
+| 审计 | 后台「审计」页；写操作与登录都有记录 |
+| 端口暴露 | 只应有 80/443/22 对公网；MySQL/NapCat/60001 均不暴露 |
+
+---
+
+## 6. 已知限制
+
+1. **单实例**：调度器与限流都是进程内实现，扩容前需改造。
+2. **无语义检索**：记忆检索是关键词 + 时间衰减，不是向量。
+3. **记忆抽取是规则实现**：口语化表达可能漏抽。
+4. **NapCat 已停更**：协议端失效时需切换其他 OneBot 11 实现（网关层无需改动）。
+5. **无自动告警**：异常需要人工看健康接口或日志。

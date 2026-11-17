@@ -25,6 +25,7 @@ const tasks = ref([]);
 const taskLogs = ref({});
 const globalPaused = ref(false);
 const audit = ref([]);
+const usage = ref(null);
 
 const newTask = reactive({
   type: 'DAILY',
@@ -34,6 +35,7 @@ const newTask = reactive({
   messageTemplate: '',
 });
 const newProvider = reactive({ name: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: '' });
+const passwordForm = reactive({ currentPassword: '', newPassword: '' });
 
 const navItems = [
   ['overview', '概览'],
@@ -43,6 +45,7 @@ const navItems = [
   ['models', '模型'],
   ['tasks', '主动任务'],
   ['audit', '审计'],
+  ['account', '账号'],
 ];
 
 const titles = Object.fromEntries(navItems);
@@ -104,6 +107,7 @@ async function loadView() {
     if (view.value === 'overview') {
       health.value = await api('/system/health');
       gateway.value = await api('/gateway/status');
+      usage.value = await api('/llm/usage?days=7').catch(() => null);
     } else if (view.value === 'persona') {
       persona.value = await api('/personas/active');
     } else if (view.value === 'conversations') {
@@ -281,8 +285,21 @@ async function saveProvider(p) {
   }
 }
 
-async function createProvider() {
+async function changePassword() {
   try {
+    if (!passwordForm.currentPassword) throw new Error('请输入当前密码');
+    if (passwordForm.newPassword.length < 10) throw new Error('新密码至少 10 位');
+    await api('/auth/password', { method: 'POST', body: JSON.stringify(passwordForm) });
+    passwordForm.currentPassword = '';
+    passwordForm.newPassword = '';
+    flash('密码已修改，请用新密码重新登录');
+    setTimeout(logout, 800);
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function createProvider() {  try {
     if (!newProvider.name || !newProvider.model || !newProvider.apiKey) {
       throw new Error('名称、模型名、API Key 都要填');
     }
@@ -374,6 +391,19 @@ watch(view, (v) => {
             </div>
           </div>
           <p class="hint">已运行 {{ health?.uptimeSeconds }} 秒 · {{ health?.timestamp }}</p>
+
+          <div v-if="usage" class="cards" style="margin-top: 14px;">
+            <div class="card">
+              <div class="k">近 {{ usage.days }} 天模型调用</div>
+              <div class="v">{{ usage.totalRequests }}</div>
+              <div class="sub">次</div>
+            </div>
+            <div class="card">
+              <div class="k">近 {{ usage.days }} 天 Token</div>
+              <div class="v">{{ usage.totalTokens }}</div>
+              <div class="sub">prompt + completion</div>
+            </div>
+          </div>
         </section>
 
         <section v-else-if="view === 'persona' && persona">
@@ -523,6 +553,16 @@ watch(view, (v) => {
             </div>
           </div>
           <p v-if="!tasks.length" class="hint">还没有任务。</p>
+        </section>
+
+        <section v-else-if="view === 'account'">
+          <div class="card" style="max-width: 420px;">
+            <h3>修改密码</h3>
+            <label>当前密码<input v-model="passwordForm.currentPassword" type="password" autocomplete="current-password" /></label>
+            <label>新密码（至少 10 位）<input v-model="passwordForm.newPassword" type="password" autocomplete="new-password" /></label>
+            <button class="primary" @click="changePassword">修改密码</button>
+            <p class="hint" style="margin-top: 12px;">修改成功后需要用新密码重新登录。</p>
+          </div>
         </section>
 
         <section v-else-if="view === 'audit'">

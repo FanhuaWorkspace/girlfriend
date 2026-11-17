@@ -20,7 +20,7 @@ public class MemoryExtractor {
                     + "(喜欢|偏好|习惯|讨厌|不喜欢|常用|用的是|只用|用|使用)");
 
     private static final Pattern FACT = Pattern.compile(
-            "我(是|叫|在做|住在|来自|的(工作|职业|专业))");
+            "我(最近|现在|平时|一直)?(是|叫|在做|住在|来自|在(学|做|写|研究|开发|搞)|的(工作|职业|专业))");
 
     private static final Pattern EVENT = Pattern.compile(
             "(明天|后天|下周|下个月|周[一二三四五六日天]|\\d{1,2}月\\d{1,2}[日号]|\\d{4}-\\d{2}-\\d{2})"
