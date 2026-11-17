@@ -341,8 +341,9 @@ watch(view, (v) => {
       <div v-if="okMsg" class="banner ok">{{ okMsg }}</div>
 
       <section v-if="!token" class="login">
-        <h1>管理后台</h1>
-        <p class="hint">Project Girlfriend · 仅限所有者</p>
+        <div class="logo">G</div>
+        <h1>Project Girlfriend</h1>
+        <p class="hint">管理后台 · 仅限所有者</p>
         <label>用户名<input v-model="loginForm.username" autocomplete="username" /></label>
         <label>密码<input v-model="loginForm.password" type="password" autocomplete="current-password" @keyup.enter="login" /></label>
         <button class="primary block" @click="login">登录</button>
@@ -613,4 +614,87 @@ label.inline input { width: auto; margin: 0; }
 table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; border-radius: 12px; overflow: hidden; }
 th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
 th { background: #fafbfc; font-weight: 600; color: #57606a; }
+</style>
+
+<style>
+/* ── 视觉打磨 ─────────────────────────────── */
+body {
+  background:
+    radial-gradient(1200px 600px at 100% -10%, #ffe9ef 0%, transparent 55%),
+    radial-gradient(900px 500px at -10% 110%, #e8eeff 0%, transparent 50%),
+    #f5f6f8;
+}
+.shell { animation: fade .28s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.side {
+  background: linear-gradient(180deg, #191d25 0%, #12151b 100%);
+  border-right: 1px solid #262b35;
+  box-shadow: 2px 0 24px rgba(15, 20, 30, .18);
+}
+.side nav button { position: relative; }
+.side nav button.active::before {
+  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 18px; border-radius: 2px; background: #fff;
+}
+.who { padding-top: 12px; border-top: 1px solid #262b35; }
+
+.topbar h1 { letter-spacing: .2px; }
+.topbar {
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(0,0,0,.04);
+}
+
+.card {
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.card:hover {
+  transform: translateY(-1px);
+  border-color: #dfe4ea;
+  box-shadow: 0 8px 24px rgba(16,24,40,.08);
+}
+.v { font-variant-numeric: tabular-nums; letter-spacing: -.2px; }
+.v.up { color: #0f7b3d; }
+.v.down { color: #d1242f; }
+
+button.primary { box-shadow: 0 4px 12px rgba(255,107,139,.28); }
+button.primary:hover { box-shadow: 0 6px 16px rgba(255,107,139,.34); }
+button:active { transform: translateY(1px); }
+
+table tbody tr:hover { background: #fafbfc; }
+th { position: sticky; top: 0; }
+
+input::placeholder, textarea::placeholder { color: #a9b1bd; }
+
+.login {
+  text-align: center;
+  border-top: 3px solid #ff6b8b;
+}
+.login .logo {
+  width: 46px; height: 46px; border-radius: 14px; margin: 0 auto 14px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #ff7d9b, #ff5c80);
+  color: #fff; font-weight: 800; font-size: 20px;
+  box-shadow: 0 8px 20px rgba(255,107,139,.35);
+}
+.login label { text-align: left; }
+.login h1 { font-size: 19px; }
+
+.loading::after { content: '…'; animation: dots 1s steps(3) infinite; }
+@keyframes dots { 0% { opacity: .2 } 50% { opacity: 1 } 100% { opacity: .2 } }
+
+/* 细滚动条 */
+.messages::-webkit-scrollbar { width: 8px; }
+.messages::-webkit-scrollbar-thumb { background: #dfe3e8; border-radius: 4px; }
+
+@media (max-width: 860px) {
+  .shell { flex-direction: column; }
+  .side { width: 100%; flex-direction: row; align-items: center; gap: 10px; overflow-x: auto; padding: 12px; }
+  .brand { display: none; }
+  .side nav { flex-direction: row; gap: 6px; }
+  .side nav button { white-space: nowrap; }
+  .who { margin: 0 0 0 auto; border: 0; padding: 0; }
+  .main { padding: 0 14px 24px; }
+  .split { grid-template-columns: 1fr; }
+}
 </style>
