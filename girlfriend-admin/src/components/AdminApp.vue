@@ -8,6 +8,7 @@ const view = ref((location.hash || '#/overview').replace('#/', ''));
 const loading = ref(false);
 const error = ref('');
 const okMsg = ref('');
+const lastUpdated = ref('');
 
 const loginForm = reactive({ username: 'admin', password: '' });
 
@@ -25,7 +26,14 @@ const taskLogs = ref({});
 const globalPaused = ref(false);
 const audit = ref([]);
 
-const newTask = reactive({ type: 'DAILY', cronExpr: '0 0 9 * * *', runAt: '', messageTemplate: '' });
+const newTask = reactive({
+  type: 'DAILY',
+  time: '09:00',
+  weekday: 'MON',
+  runAt: '',
+  messageTemplate: '',
+});
+const newProvider = reactive({ name: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: '' });
 
 const navItems = [
   ['overview', '概览'],
@@ -36,6 +44,8 @@ const navItems = [
   ['tasks', '主动任务'],
   ['audit', '审计'],
 ];
+
+const titles = Object.fromEntries(navItems);
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -81,6 +91,11 @@ function logout() {
   localStorage.removeItem('gf_user');
 }
 
+async function refresh() {
+  await loadView();
+  flash('已刷新');
+}
+
 async function loadView() {
   if (!token.value) return;
   loading.value = true;
@@ -108,6 +123,7 @@ async function loadView() {
     } else if (view.value === 'audit') {
       audit.value = await api('/audit');
     }
+    lastUpdated.value = new Date().toLocaleTimeString();
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -163,15 +179,34 @@ async function deleteMemory(id) {
   }
 }
 
+/** 把「每天 09:00」「每周一 09:00」翻译成 cron，避免让用户直接写表达式。 */
+function buildCron() {
+  const [hh, mm] = (newTask.time || '09:00').split(':');
+  const h = Number(hh);
+  const m = Number(mm);
+  if (newTask.type === 'WEEKLY') {
+    return `0 ${m} ${h} * * ${newTask.weekday}`;
+  }
+  return `0 ${m} ${h} * * *`;
+}
+
+function defaultRunAt() {
+  const d = new Date(Date.now() + 10 * 60 * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 async function createTask() {
   try {
-    const payload = {
-      type: newTask.type,
-      messageTemplate: newTask.messageTemplate,
-      timezone: 'Asia/Shanghai',
-    };
-    if (newTask.type === 'ONCE') payload.runAt = new Date(newTask.runAt).toISOString();
-    else payload.cronExpr = newTask.cronExpr;
+    if (!newTask.messageTemplate.trim()) {
+      throw new Error('请填写消息内容');
+    }
+    const payload = { type: newTask.type, messageTemplate: newTask.messageTemplate, timezone: 'Asia/Shanghai' };
+    if (newTask.type === 'ONCE') {
+      payload.runAt = new Date(newTask.runAt || defaultRunAt()).toISOString();
+    } else {
+      payload.cronExpr = buildCron();
+    }
     await api('/tasks', { method: 'POST', body: JSON.stringify(payload) });
     newTask.messageTemplate = '';
     flash('任务已创建');
@@ -219,6 +254,20 @@ function taskStatus(t) {
   return '运行中';
 }
 
+function describeSchedule(t) {
+  if (t.type === 'ONCE') return t.runAt ? `一次性 · ${new Date(t.runAt).toLocaleString()}` : '一次性';
+  const parts = (t.cronExpr || '').split(' ');
+  if (parts.length === 6) {
+    const time = `${String(parts[2]).padStart(2, '0')}:${String(parts[1]).padStart(2, '0')}`;
+    if (parts[5] !== '*') {
+      const map = { MON: '周一', TUE: '周二', WED: '周三', THU: '周四', FRI: '周五', SAT: '周六', SUN: '周日' };
+      return `每${map[parts[5]] || parts[5]} ${time}`;
+    }
+    return `每天 ${time}`;
+  }
+  return t.cronExpr || '';
+}
+
 async function saveProvider(p) {
   try {
     await api(`/llm/providers/${p.publicId}`, {
@@ -226,6 +275,21 @@ async function saveProvider(p) {
       body: JSON.stringify({ baseUrl: p.baseUrl, model: p.model, enabled: p.enabled }),
     });
     flash('模型配置已保存');
+    await loadView();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function createProvider() {
+  try {
+    if (!newProvider.name || !newProvider.model || !newProvider.apiKey) {
+      throw new Error('名称、模型名、API Key 都要填');
+    }
+    await api('/llm/providers', { method: 'POST', body: JSON.stringify(newProvider) });
+    newProvider.name = '';
+    newProvider.apiKey = '';
+    flash('模型已添加');
     await loadView();
   } catch (e) {
     error.value = e.message;
@@ -247,7 +311,7 @@ watch(view, (v) => {
 <template>
   <div class="shell">
     <aside v-if="token" class="side">
-      <div class="brand">Project Girlfriend</div>
+      <div class="brand"><span class="dot"></span>Project Girlfriend</div>
       <nav>
         <button
           v-for="[key, label] in navItems"
@@ -259,12 +323,20 @@ watch(view, (v) => {
         </button>
       </nav>
       <div class="who">
-        <div>{{ username }}</div>
-        <button class="ghost" @click="logout()">退出</button>
+        <div class="who-name">{{ username }}</div>
+        <button class="logout" @click="logout()">退出</button>
       </div>
     </aside>
 
     <main class="main">
+      <header v-if="token" class="topbar">
+        <h1>{{ titles[view] || '管理后台' }}</h1>
+        <div class="topbar-actions">
+          <span class="sub">{{ lastUpdated ? '更新于 ' + lastUpdated : '' }}</span>
+          <button class="ghost" @click="refresh">刷新</button>
+        </div>
+      </header>
+
       <div v-if="error" class="banner err">{{ error }}</div>
       <div v-if="okMsg" class="banner ok">{{ okMsg }}</div>
 
@@ -273,70 +345,73 @@ watch(view, (v) => {
         <p class="hint">Project Girlfriend · 仅限所有者</p>
         <label>用户名<input v-model="loginForm.username" autocomplete="username" /></label>
         <label>密码<input v-model="loginForm.password" type="password" autocomplete="current-password" @keyup.enter="login" /></label>
-        <button class="primary" @click="login">登录</button>
+        <button class="primary block" @click="login">登录</button>
       </section>
 
       <section v-else-if="loading" class="loading">加载中…</section>
 
       <template v-else>
         <section v-if="view === 'overview'">
-          <h2>概览</h2>
           <div class="cards">
             <div class="card">
               <div class="k">系统</div>
               <div class="v" :class="healthy ? 'up' : 'down'">{{ health?.status || '—' }}</div>
-              <div class="sub">{{ health?.version }}</div>
+              <div class="sub">版本 {{ health?.version }}</div>
             </div>
             <div class="card">
               <div class="k">数据库</div>
               <div class="v">{{ health?.components?.database || '—' }}</div>
             </div>
             <div class="card">
-              <div class="k">LLM</div>
+              <div class="k">大模型</div>
               <div class="v">{{ health?.components?.llm || '—' }}</div>
             </div>
             <div class="card">
-              <div class="k">网关</div>
-              <div class="v">{{ gateway?.type }} / {{ gateway?.connected ? '已连接' : '未连接' }}</div>
-              <div class="sub">{{ gateway?.selfId }}</div>
+              <div class="k">QQ 网关</div>
+              <div class="v">{{ gateway?.connected ? '已连接' : '未连接' }}</div>
+              <div class="sub">{{ gateway?.type }} · {{ gateway?.selfId || '—' }}</div>
             </div>
           </div>
-          <p class="hint">运行 {{ health?.uptimeSeconds }} 秒 · {{ health?.timestamp }}</p>
+          <p class="hint">已运行 {{ health?.uptimeSeconds }} 秒 · {{ health?.timestamp }}</p>
         </section>
 
         <section v-else-if="view === 'persona' && persona">
-          <h2>人格 <span class="tag">v{{ persona.version }}</span></h2>
-          <div class="grid">
-            <label>姓名<input v-model="persona.config.name" /></label>
-            <label>回复长度
-              <select v-model="persona.config.replyLength">
-                <option value="SHORT">短</option><option value="MEDIUM">中</option><option value="LONG">长</option>
-              </select>
-            </label>
-            <label>表情使用
-              <select v-model="persona.config.emojiLevel">
-                <option value="NONE">无</option><option value="LOW">少</option><option value="MEDIUM">中</option><option value="HIGH">多</option>
-              </select>
-            </label>
-            <label>主动性
-              <select v-model="persona.config.proactiveness">
-                <option value="PASSIVE">被动</option><option value="NORMAL">正常</option><option value="ACTIVE">主动</option>
-              </select>
-            </label>
+          <div class="card">
+            <div class="row between">
+              <strong>{{ persona.name }}</strong>
+              <span class="tag">v{{ persona.version }}</span>
+            </div>
+            <div class="grid">
+              <label>姓名<input v-model="persona.config.name" /></label>
+              <label>回复长度
+                <select v-model="persona.config.replyLength">
+                  <option value="SHORT">短</option><option value="MEDIUM">中</option><option value="LONG">长</option>
+                </select>
+              </label>
+              <label>表情使用
+                <select v-model="persona.config.emojiLevel">
+                  <option value="NONE">无</option><option value="LOW">少</option><option value="MEDIUM">中</option><option value="HIGH">多</option>
+                </select>
+              </label>
+              <label>主动性
+                <select v-model="persona.config.proactiveness">
+                  <option value="PASSIVE">被动</option><option value="NORMAL">正常</option><option value="ACTIVE">主动</option>
+                </select>
+              </label>
+            </div>
+            <label>背景<textarea v-model="persona.config.background" rows="4" /></label>
+            <label>语言风格<textarea v-model="persona.config.languageStyle" rows="3" /></label>
+            <label>性格（逗号分隔）<input :value="persona.config.traits.join(',')" @input="persona.config.traits = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
+            <label>边界（逗号分隔）<input :value="persona.config.boundaries.join(',')" @input="persona.config.boundaries = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
+            <button class="primary" @click="savePersona">保存</button>
           </div>
-          <label>背景<textarea v-model="persona.config.background" rows="4" /></label>
-          <label>语言风格<textarea v-model="persona.config.languageStyle" rows="3" /></label>
-          <label>性格（逗号分隔）<input :value="persona.config.traits.join(',')" @input="persona.config.traits = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
-          <label>边界（逗号分隔）<input :value="persona.config.boundaries.join(',')" @input="persona.config.boundaries = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
-          <button class="primary" @click="savePersona">保存</button>
         </section>
 
         <section v-else-if="view === 'conversations'">
-          <h2>对话</h2>
           <div class="split">
             <ul class="list">
               <li v-for="c in conversations" :key="c.publicId" :class="{ active: c.publicId === activeConversation }" @click="loadMessages(c.publicId)">
-                <div>{{ c.publicId.slice(0, 8) }}…</div>
+                <div>会话 {{ c.publicId.slice(0, 8) }}</div>
                 <div class="sub">{{ c.messageCount }} 条 · {{ c.lastMessageAt }}</div>
               </li>
             </ul>
@@ -351,79 +426,105 @@ watch(view, (v) => {
         </section>
 
         <section v-else-if="view === 'memories'">
-          <h2>记忆</h2>
-          <h3>待审核候选 ({{ candidates.length }})</h3>
-          <div v-for="c in candidates" :key="c.publicId" class="row">
+          <h3>待审核候选（{{ candidates.length }}）</h3>
+          <div v-for="c in candidates" :key="c.publicId" class="card row">
             <span class="tag">{{ c.type }}</span>
             <span class="grow">{{ c.content }}</span>
             <button class="mini" @click="approveCandidate(c.publicId)">通过</button>
             <button class="mini ghost" @click="rejectCandidate(c.publicId)">拒绝</button>
           </div>
-          <h3>已生效 ({{ memories.length }})</h3>
-          <div v-for="m in memories" :key="m.publicId" class="row">
+          <p v-if="!candidates.length" class="hint">暂无候选。聊几句含偏好或约定的话，系统会自动抽取。</p>
+          <h3>已生效（{{ memories.length }}）</h3>
+          <div v-for="m in memories" :key="m.publicId" class="card row">
             <span class="tag">{{ m.type }}</span>
             <span class="grow">{{ m.content }}</span>
             <button class="mini ghost" @click="deleteMemory(m.publicId)">删除</button>
           </div>
+          <p v-if="!memories.length" class="hint">还没有生效的记忆。</p>
         </section>
 
         <section v-else-if="view === 'models'">
-          <h2>模型</h2>
-          <p class="hint">Key 只以掩码展示；修改 Base URL / 模型名后点保存立即生效。</p>
-          <div v-for="p in providers" :key="p.publicId" class="card wide">
-            <div class="row">
-              <strong>{{ p.name }}</strong>
-              <span class="tag">{{ p.enabled ? '启用' : '停用' }}</span>
-              <span class="sub">Key：{{ p.apiKeyMasked }}</span>
+          <div class="card">
+            <h3>添加模型</h3>
+            <div class="grid">
+              <label>名称<input v-model="newProvider.name" placeholder="例如 deepseek" /></label>
+              <label>Base URL<input v-model="newProvider.baseUrl" /></label>
+              <label>模型名<input v-model="newProvider.model" /></label>
+              <label>API Key<input v-model="newProvider.apiKey" type="password" placeholder="只提交一次，不会回显" /></label>
             </div>
-            <label>Base URL<input v-model="p.baseUrl" /></label>
-            <label>模型名<input v-model="p.model" /></label>
+            <button class="primary" @click="createProvider">添加</button>
+          </div>
+          <div v-for="p in providers" :key="p.publicId" class="card">
+            <div class="row between">
+              <strong>{{ p.name }}</strong>
+              <span class="tag" :class="p.enabled ? '' : 'warn'">{{ p.enabled ? '启用' : '停用' }}</span>
+            </div>
+            <div class="grid">
+              <label>Base URL<input v-model="p.baseUrl" /></label>
+              <label>模型名<input v-model="p.model" /></label>
+            </div>
             <div class="row">
               <label class="inline"><input type="checkbox" v-model="p.enabled" /> 启用</label>
-              <button class="primary" @click="saveProvider(p)">保存</button>
+              <button class="primary mini" @click="saveProvider(p)">保存</button>
+              <span class="sub">Key：{{ p.apiKeyMasked }} · 超时 {{ p.timeoutMs }}ms · 重试 {{ p.maxRetries }}</span>
             </div>
-            <div class="sub">超时 {{ p.timeoutMs }}ms · 重试 {{ p.maxRetries }}</div>
           </div>
         </section>
 
         <section v-else-if="view === 'tasks'">
-          <h2>主动任务</h2>
-          <div class="row">
-            <span class="tag" :class="globalPaused ? 'warn' : ''">{{ globalPaused ? '全局已暂停' : '全局运行中' }}</span>
-            <button class="mini" @click="toggleGlobalPause">{{ globalPaused ? '恢复全局' : '全局暂停' }}</button>
-            <span class="sub">每日上限默认 3 条，静默时段 23:00–08:00</span>
-          </div>
-          <div class="row">
-            <select v-model="newTask.type">
-              <option value="DAILY">每天</option><option value="WEEKLY">每周</option><option value="ONCE">一次性</option>
-            </select>
-            <input v-if="newTask.type !== 'ONCE'" v-model="newTask.cronExpr" placeholder="cron: 0 0 9 * * *" />
-            <input v-else v-model="newTask.runAt" type="datetime-local" />
-            <input v-model="newTask.messageTemplate" class="grow" placeholder="消息内容（≤500 字）" />
-            <button class="primary" @click="createTask">创建</button>
-          </div>
-          <div v-for="t in tasks" :key="t.publicId" class="card wide">
-            <div class="row">
-              <span class="tag">{{ t.type }}</span>
-              <span class="tag" :class="taskStatus(t) === '运行中' ? '' : 'warn'">{{ taskStatus(t) }}</span>
-              <span class="grow">{{ t.messageTemplate }}</span>
+          <div class="card">
+            <div class="row between">
+              <strong>新建任务</strong>
+              <span class="tag" :class="globalPaused ? 'warn' : ''">{{ globalPaused ? '全局已暂停' : '全局运行中' }}</span>
             </div>
+            <div class="grid">
+              <label>频率
+                <select v-model="newTask.type">
+                  <option value="DAILY">每天</option><option value="WEEKLY">每周</option><option value="ONCE">一次性</option>
+                </select>
+              </label>
+              <label v-if="newTask.type === 'WEEKLY'">星期
+                <select v-model="newTask.weekday">
+                  <option value="MON">周一</option><option value="TUE">周二</option><option value="WED">周三</option>
+                  <option value="THU">周四</option><option value="FRI">周五</option><option value="SAT">周六</option><option value="SUN">周日</option>
+                </select>
+              </label>
+              <label v-if="newTask.type !== 'ONCE'">时间<input v-model="newTask.time" type="time" /></label>
+              <label v-else>发送时间<input v-model="newTask.runAt" type="datetime-local" :placeholder="defaultRunAt()" /></label>
+            </div>
+            <label>消息内容<input v-model="newTask.messageTemplate" placeholder="例如：早上好，今天也要好好吃饭。" /></label>
+            <div class="row">
+              <button class="primary" @click="createTask">创建任务</button>
+              <button class="ghost mini" @click="toggleGlobalPause">{{ globalPaused ? '恢复全局发送' : '全局暂停' }}</button>
+              <span class="sub">每天最多 3 条 · 静默时段 23:00–08:00</span>
+            </div>
+          </div>
+
+          <div v-for="t in tasks" :key="t.publicId" class="card">
+            <div class="row between">
+              <div>
+                <span class="tag">{{ describeSchedule(t) }}</span>
+                <span class="tag" :class="taskStatus(t) === '运行中' ? '' : 'warn'">{{ taskStatus(t) }}</span>
+              </div>
+              <div class="row">
+                <button v-if="t.enabled" class="mini ghost" @click="taskAction(t, t.paused ? 'resume' : 'pause')">
+                  {{ t.paused ? '恢复' : '暂停' }}
+                </button>
+                <button class="mini ghost" @click="loadTaskLogs(t)">日志</button>
+                <button class="mini ghost" @click="taskAction(t, 'delete')">删除</button>
+              </div>
+            </div>
+            <div class="grow">{{ t.messageTemplate }}</div>
             <div class="sub">下次：{{ t.nextRunAt || '—' }} · 上次：{{ t.lastRunAt || '—' }}</div>
-            <div class="row">
-              <button v-if="t.enabled" class="mini ghost" @click="taskAction(t, t.paused ? 'resume' : 'pause')">
-                {{ t.paused ? '恢复' : '暂停' }}
-              </button>
-              <button class="mini ghost" @click="loadTaskLogs(t)">日志</button>
-              <button class="mini ghost" @click="taskAction(t, 'delete')">删除</button>
-            </div>
             <div v-if="taskLogs[t.publicId]" class="logs">
               <div v-for="(l, i) in taskLogs[t.publicId]" :key="i">{{ l.createdAt }} · {{ l.status }} {{ l.reason || '' }}</div>
+              <div v-if="!taskLogs[t.publicId].length" class="sub">暂无执行记录</div>
             </div>
           </div>
+          <p v-if="!tasks.length" class="hint">还没有任务。</p>
         </section>
 
         <section v-else-if="view === 'audit'">
-          <h2>审计日志</h2>
           <table>
             <thead><tr><th>时间</th><th>动作</th><th>对象</th><th>结果</th><th>详情</th></tr></thead>
             <tbody>
@@ -434,6 +535,7 @@ watch(view, (v) => {
               </tr>
             </tbody>
           </table>
+          <p v-if="!audit.length" class="hint">暂无审计记录。</p>
         </section>
       </template>
     </main>
@@ -443,55 +545,72 @@ watch(view, (v) => {
 <style>
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f6f7f9; color: #1f2328; }
+body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f6f8; color: #1f2328; }
 .shell { display: flex; min-height: 100vh; }
-.side { width: 200px; background: #1b1f27; color: #cfd6e4; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-.brand { font-weight: 700; color: #fff; }
-.side nav { display: flex; flex-direction: column; gap: 4px; }
-.side nav button { background: transparent; border: 0; color: #cfd6e4; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
-.side nav button.active, .side nav button:hover { background: #2c333f; color: #fff; }
-.who { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
-.main { flex: 1; padding: 24px 28px; max-width: 1200px; }
-h2 { margin: 0 0 16px; font-size: 20px; }
-h3 { margin: 20px 0 8px; font-size: 14px; color: #57606a; }
+.side { width: 208px; background: #171a21; color: #c9d1e0; padding: 18px 14px; display: flex; flex-direction: column; gap: 18px; }
+.brand { font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.brand .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff6b8b; box-shadow: 0 0 8px #ff6b8b; }
+.side nav { display: flex; flex-direction: column; gap: 2px; }
+.side nav button { background: transparent; border: 0; color: #c9d1e0; text-align: left; padding: 9px 11px; border-radius: 8px; cursor: pointer; font-size: 14px; transition: background .15s; }
+.side nav button:hover { background: #232833; color: #fff; }
+.side nav button.active { background: #ff6b8b; color: #fff; }
+.who { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.who-name { color: #8b94a7; }
+.logout { background: transparent; border: 1px solid #3a4250; color: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.logout:hover { background: #232833; }
+.main { flex: 1; padding: 0 28px 32px; max-width: 1180px; }
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: 18px 0 14px; background: linear-gradient(#f5f6f8 75%, rgba(245,246,248,0)); }
+.topbar h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
+h3 { margin: 18px 0 10px; font-size: 14px; color: #57606a; font-weight: 600; }
 label { display: block; margin-bottom: 12px; font-size: 13px; color: #57606a; }
-input, textarea, select { width: 100%; padding: 8px 10px; border: 1px solid #d0d7de; border-radius: 6px; font: inherit; background: #fff; margin-top: 4px; }
-button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid #d0d7de; background: #fff; padding: 6px 12px; }
-button.primary { background: #e05a7a; border-color: #e05a7a; color: #fff; }
+input, textarea, select { width: 100%; padding: 9px 11px; border: 1px solid #d8dee6; border-radius: 8px; font: inherit; background: #fff; margin-top: 5px; transition: border-color .15s, box-shadow .15s; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: #ff6b8b; box-shadow: 0 0 0 3px rgba(255,107,139,.15); }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid #d8dee6; background: #fff; padding: 7px 13px; transition: background .15s, border-color .15s; }
+button:hover { border-color: #b9c2cf; }
+button.primary { background: #ff6b8b; border-color: #ff6b8b; color: #fff; }
+button.primary:hover { background: #f25678; }
 button.ghost { background: transparent; }
-button.mini { padding: 3px 8px; font-size: 12px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; }
-.card.wide { margin-bottom: 12px; }
+button.mini { padding: 4px 9px; font-size: 12px; }
+button.block { width: 100%; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.card { background: #fff; border: 1px solid #e8ebef; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
 .k { font-size: 12px; color: #6b7280; }
-.v { font-size: 18px; font-weight: 600; margin-top: 4px; }
+.v { font-size: 18px; font-weight: 700; margin-top: 4px; }
 .v.up { color: #16803c; } .v.down { color: #cf222e; }
 .sub { font-size: 12px; color: #6b7280; }
 .hint { color: #6b7280; font-size: 13px; }
-.tag { display: inline-block; background: #eef2ff; color: #4338ca; border-radius: 4px; padding: 1px 6px; font-size: 12px; margin-right: 6px; }
+.tag { display: inline-block; background: #eef2ff; color: #4338ca; border-radius: 6px; padding: 2px 8px; font-size: 12px; margin-right: 6px; }
 .tag.warn { background: #fff7ed; color: #b45309; }
-label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-label.inline input { width: auto; margin: 0; }
 .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
 .row > input:not(.grow), .row > select { width: auto; min-width: 140px; flex: 0 0 auto; margin-top: 0; }
 .row > input.grow { width: auto; flex: 1 1 220px; margin-top: 0; }
 .row > button { flex: 0 0 auto; }
 .grow { flex: 1; }
-.banner { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+label.inline input { width: auto; margin: 0; }
+.banner { padding: 9px 13px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
 .banner.err { background: #fff1f0; color: #cf222e; border: 1px solid #ffcecb; }
 .banner.ok { background: #edfdf3; color: #16803c; border: 1px solid #c6f0d5; }
-.login { max-width: 320px; margin: 12vh auto; background: #fff; padding: 28px; border-radius: 12px; border: 1px solid #e5e7eb; }
-.split { display: grid; grid-template-columns: 260px 1fr; gap: 16px; }
+.login { max-width: 330px; margin: 14vh auto; background: #fff; padding: 30px; border-radius: 14px; border: 1px solid #e8ebef; box-shadow: 0 8px 24px rgba(16,24,40,.06); }
+.login h1 { margin: 0 0 6px; font-size: 20px; }
+.login .hint { margin: 0 0 18px; }
+.split { display: grid; grid-template-columns: 250px 1fr; gap: 16px; }
 .list { list-style: none; margin: 0; padding: 0; }
-.list li { padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; cursor: pointer; background: #fff; }
-.list li.active { border-color: #e05a7a; }
+.list li { padding: 11px; border: 1px solid #e8ebef; border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; transition: border-color .15s; }
+.list li:hover { border-color: #b9c2cf; }
+.list li.active { border-color: #ff6b8b; box-shadow: 0 0 0 3px rgba(255,107,139,.12); }
 .messages { max-height: 70vh; overflow: auto; }
-.msg { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+.msg { background: #fff; border: 1px solid #e8ebef; border-radius: 10px; padding: 11px; margin-bottom: 8px; }
 .msg.user { border-left: 3px solid #4338ca; }
-.msg.assistant { border-left: 3px solid #e05a7a; }
+.msg.assistant { border-left: 3px solid #ff6b8b; }
 .msg .role { font-size: 11px; color: #6b7280; }
 .msg .text { white-space: pre-wrap; margin: 4px 0; }
 .logs { margin-top: 8px; font-size: 12px; color: #6b7280; }
-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
-th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+.loading { padding: 24px 0; color: #6b7280; }
+table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+th { background: #fafbfc; font-weight: 600; color: #57606a; }
 </style>
