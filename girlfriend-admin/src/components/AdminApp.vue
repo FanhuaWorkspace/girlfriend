@@ -26,6 +26,8 @@ const taskLogs = ref({});
 const globalPaused = ref(false);
 const audit = ref([]);
 const usage = ref(null);
+const configs = ref(null);
+const limitDraft = ref('');
 
 const newTask = reactive({
   type: 'DAILY',
@@ -126,6 +128,8 @@ async function loadView() {
     } else if (view.value === 'tasks') {
       tasks.value = await api('/tasks');
       globalPaused.value = await api('/tasks/global-paused');
+      configs.value = await api('/system/config');
+      limitDraft.value = configs.value?.['proactive.daily_limit'] ?? '';
     } else if (view.value === 'audit') {
       audit.value = await api('/audit');
     }
@@ -302,6 +306,18 @@ async function changePassword() {
     passwordForm.newPassword = '';
     flash('密码已修改，请用新密码重新登录');
     setTimeout(logout, 800);
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function saveLimit() {
+  try {
+    configs.value = await api('/system/config', {
+      method: 'PUT',
+      body: JSON.stringify({ key: 'proactive.daily_limit', value: String(limitDraft.value).trim() }),
+    });
+    flash('每日上限已更新为 ' + configs.value['proactive.daily_limit']);
   } catch (e) {
     error.value = e.message;
   }
@@ -546,7 +562,10 @@ watch(view, (v) => {
             <div class="row">
               <button class="primary" @click="createTask">创建任务</button>
               <button class="ghost mini" @click="toggleGlobalPause">{{ globalPaused ? '恢复全局发送' : '全局暂停' }}</button>
-              <span class="sub">每天最多 3 条 · 静默时段 23:00–08:00</span>
+              <span class="sub">每日上限</span>
+              <input v-model="limitDraft" class="limit-input" inputmode="numeric" />
+              <button class="mini" @click="saveLimit">保存上限</button>
+              <span class="sub">静默时段 {{ configs?.['proactive.quiet_start'] }}–{{ configs?.['proactive.quiet_end'] }}</span>
             </div>
           </div>
 
@@ -652,6 +671,7 @@ button.block { width: 100%; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 label.inline input { width: auto; margin: 0; }
+.limit-input { width: 110px !important; min-width: 0 !important; margin: 0 !important; }
 .banner { padding: 9px 13px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
 .banner.err { background: #fff1f0; color: #cf222e; border: 1px solid #ffcecb; }
 .banner.ok { background: #edfdf3; color: #16803c; border: 1px solid #c6f0d5; }

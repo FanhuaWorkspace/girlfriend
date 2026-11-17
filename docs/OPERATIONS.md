@@ -120,7 +120,23 @@ docker logs --tail 100 girlfriend-app | grep -a "llm call failed"
 | `SELF_RECIPIENT` | 收件人是机器人自己 | 数据异常，检查 `users` 表 |
 | `FAILED` | 发送失败（协议端问题） | 看网关日志 |
 
-### 4.6 后台登录不了
+### 4.6 调整主动消息参数（免重启）
+
+后台「主动任务」页可直接改**每日上限**；也可以用接口：
+
+```bash
+curl -X PUT https://services.fanhua.moe/gf/api/v1/system/config \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"key":"proactive.daily_limit","value":"9999999"}'
+```
+
+可改的键（白名单）：proactive.daily_limit / proactive.quiet_start / proactive.quiet_end / proactive.global_paused / motion.enabled。
+
+改动**立即生效**（调度器每次扫描都读库），无需重启应用。
+
+> ⚠️ 上限设成极大值等于关闭保护。若同时存在多个高频任务，可能短时间内连续发消息并产生模型费用（AI 模式每条都调用一次）。建议保留一个合理值（如 20–50）。
+
+### 4.7 后台登录不了
 
 ```bash
 # 确认账号存在
@@ -176,5 +192,6 @@ docker builder prune -f
 3. **记忆抽取是规则实现**：口语化表达可能漏抽。
 4. **NapCat 已停更**：协议端失效时需切换其他 OneBot 11 实现（网关层无需改动）。
 5. **无自动告警**：异常需要人工看健康接口或日志。
+
 
 
