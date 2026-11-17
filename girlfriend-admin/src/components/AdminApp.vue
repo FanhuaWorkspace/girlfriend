@@ -472,7 +472,10 @@ button.mini { padding: 3px 8px; font-size: 12px; }
 .tag.warn { background: #fff7ed; color: #b45309; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 label.inline input { width: auto; margin: 0; }
-.row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.row > input:not(.grow), .row > select { width: auto; min-width: 140px; flex: 0 0 auto; margin-top: 0; }
+.row > input.grow { width: auto; flex: 1 1 220px; margin-top: 0; }
+.row > button { flex: 0 0 auto; }
 .grow { flex: 1; }
 .banner { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
 .banner.err { background: #fff1f0; color: #cf222e; border: 1px solid #ffcecb; }
