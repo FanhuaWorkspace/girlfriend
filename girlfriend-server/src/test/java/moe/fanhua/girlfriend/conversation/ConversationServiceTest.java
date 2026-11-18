@@ -43,7 +43,6 @@ class ConversationServiceTest {
     private PromptBuilder promptBuilder;
     private LlmGateway llmGateway;
     private moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
-    private moe.fanhua.girlfriend.memory.MemoryService memoryService;
     private SummarizationService summarizationService;
     private TransactionTemplate tx;
     private ConversationService service;
@@ -62,7 +61,6 @@ class ConversationServiceTest {
         promptBuilder = mock(PromptBuilder.class);
         llmGateway = mock(LlmGateway.class);
         memoryRetriever = mock(moe.fanhua.girlfriend.memory.MemoryRetriever.class);
-        memoryService = mock(moe.fanhua.girlfriend.memory.MemoryService.class);
         summarizationService = mock(SummarizationService.class);
         tx = mock(TransactionTemplate.class);
 
@@ -95,7 +93,7 @@ class ConversationServiceTest {
 
         service = new ConversationService(userRepository, conversationRepository, messageRepository,
                 summaryRepository, personaService, emotionService, promptBuilder, llmGateway,
-                memoryRetriever, memoryService, remoteProvider,
+                memoryRetriever, remoteProvider,
                 new moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties(), toolsProvider, executorProvider,
                 summarizationService, tx);
         ReflectionTestUtils.setField(service, "recentLimit", 20);
@@ -179,5 +177,6 @@ class ConversationServiceTest {
         verifyNoInteractions(llmGateway);
     }
 }
+
 
 

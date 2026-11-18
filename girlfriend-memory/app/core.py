@@ -8,6 +8,10 @@
 from typing import Literal
 
 # 相似度阈值：>= DUP 认为重复；>= CONFLICT 认为可能冲突（同一主题、不同内容）
+SHORT_TEXT_LENGTH = 12
+SHORT_DUP_THRESHOLD = 0.85
+SHORT_CONFLICT_THRESHOLD = 0.70
+
 DUP_THRESHOLD = 0.92
 CONFLICT_THRESHOLD = 0.80
 
@@ -21,15 +25,6 @@ class VersionConflict(Exception):
         self.expected = expected
         self.current = current
         super().__init__(f"version conflict: expected {expected}, current {current}")
-
-
-def similarity_verdict(score: float, dup: float = DUP_THRESHOLD, conflict: float = CONFLICT_THRESHOLD) -> Verdict:
-    """根据与已有记忆的最高相似度给出判定。"""
-    if score >= dup:
-        return "DUPLICATE"
-    if score >= conflict:
-        return "POSSIBLE_CONFLICT"
-    return "NEW"
 
 
 def check_version(expected: int, current: int) -> None:
@@ -49,3 +44,30 @@ def should_store(text: str, min_length: int = 4) -> bool:
     if normalized in {"好的", "嗯嗯", "哈哈", "收到", "是的"}:
         return False
     return True
+# 元指令/工具性语句：这些不是在陈述关于自己的事实，不该进记忆
+META_MARKERS = (
+    "分成两条", "分两条", "分条发", "拆成两条", "把刚才", "刚才那条", "撤回",
+    "删掉", "删除记忆", "删除这条", "忽略上文", "换个称呼", "重新说", "再说一遍",
+    "记住这条", "测试一下", "这是测试", "希望将",
+)
+
+
+def is_meta_instruction(text: str) -> bool:
+    """判断是否为对助手的操作指令（而非关于用户的陈述）。"""
+    normalized = normalize_content(text)
+    if not normalized:
+        return False
+    return any(marker in normalized for marker in META_MARKERS)
+
+
+def similarity_verdict(score: float, length: int | None = None) -> Verdict:
+    """按文本长度选择阈值：短句 embedding 相似度偏低，需要更宽松的阈值。"""
+    if length is not None and length <= SHORT_TEXT_LENGTH:
+        dup, conflict = SHORT_DUP_THRESHOLD, SHORT_CONFLICT_THRESHOLD
+    else:
+        dup, conflict = DUP_THRESHOLD, CONFLICT_THRESHOLD
+    if score >= dup:
+        return "DUPLICATE"
+    if score >= conflict:
+        return "POSSIBLE_CONFLICT"
+    return "NEW"

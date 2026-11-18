@@ -48,7 +48,6 @@ public class ConversationService {
     private final PromptBuilder promptBuilder;
     private final LlmGateway llmGateway;
     private final moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
-    private final moe.fanhua.girlfriend.memory.MemoryService memoryService;
     private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider;
     private final moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties;
     private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.tools.MemoryTools> toolsProvider;
@@ -73,7 +72,6 @@ public class ConversationService {
                                PromptBuilder promptBuilder,
                                LlmGateway llmGateway,
                                moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever,
-                               moe.fanhua.girlfriend.memory.MemoryService memoryService,
                                org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider,
                                moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties,
                                org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.tools.MemoryTools> toolsProvider,
@@ -89,7 +87,6 @@ public class ConversationService {
         this.promptBuilder = promptBuilder;
         this.llmGateway = llmGateway;
         this.memoryRetriever = memoryRetriever;
-        this.memoryService = memoryService;
         this.remoteClientProvider = remoteClientProvider;
         this.remoteProperties = remoteProperties;
         this.toolsProvider = toolsProvider;
@@ -277,12 +274,8 @@ public class ConversationService {
                 java.util.concurrent.CompletableFuture.runAsync(extraction);
             }
         } else {
-            try {
-                memoryService.extractAndSave(conversation.getUserId(), conversation.getId(),
-                        message.text(), message.externalId());
-            } catch (RuntimeException ex) {
-                log.warn("memory extraction failed conversationId={} error={}", conversation.getId(), ex.getMessage());
-            }
+            // 远程记忆关闭时不再写旧表（避免双存储漂移）：只记录，不抽取
+            log.debug("memory extraction skipped (remote disabled) conversationId={}", conversation.getPublicId());
         }
 
         // 会话摘要：异步执行，失败不影响回复（会额外消耗一次模型调用）
@@ -387,6 +380,8 @@ public class ConversationService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 26);
     }
 }
+
+
 
 
 

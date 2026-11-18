@@ -19,7 +19,15 @@ def extract_facts(text: str, user_id: str) -> list[str]:
         memory.delete_all(user_id=user_id)
     except Exception as exc:  # 清空失败不影响主流程
         log.warning("mem0 cleanup failed: %s", exc)
-    return [f for f in facts if core.should_store(f)]
+    kept = []
+    for fact in facts:
+        if not core.should_store(fact):
+            continue
+        if core.is_meta_instruction(fact):
+            log.info("skip meta instruction: %s", fact[:40])
+            continue
+        kept.append(fact)
+    return kept
 
 
 def persist_candidates(
@@ -55,7 +63,7 @@ def persist_candidates(
             hits = qdrant_store.search(vector, scope_id, limit=3, status=None)
             live = [h for h in hits if _is_live(h)]
             if live:
-                verdict = core.similarity_verdict(float(live[0].score))
+                verdict = core.similarity_verdict(float(live[0].score), len(normalized))
                 if verdict == "POSSIBLE_CONFLICT":
                     conflict_id = int(live[0].id)
         except Exception as exc:  # 向量不可用时仍允许入库（标记未去重）
@@ -125,3 +133,4 @@ def _is_live(hit) -> bool:
         return False
     except Exception:
         return False
+
