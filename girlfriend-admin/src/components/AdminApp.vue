@@ -514,8 +514,8 @@ watch(view, (v) => {
     </aside>
 
     <div class="bubbles" aria-hidden="true">
-      <span v-for="i in 14" :key="'b' + i"
-            :style="{ left: ((i * 7) % 100) + '%', animationDelay: (i * 0.9) + 's', animationDuration: (10 + (i % 6) * 2) + 's' }" />
+      <span v-for="i in 6" :key="'b' + i"
+            :style="{ left: ((i * 7) % 100) + '%', animationDelay: (i * 1.6) + 's', animationDuration: (14 + (i % 4) * 3) + 's' }" />
     </div>
 
     <main class="main">
@@ -541,7 +541,7 @@ watch(view, (v) => {
 
       <section v-else-if="loading" class="loading">
           <span class="drops"><i></i><i></i><i></i></span>
-          <span>正在打捞记忆…</span>
+          <span>加载中…</span>
         </section>
 
       <template v-else>
@@ -1165,6 +1165,57 @@ button.primary:hover::after { left: 120%; }
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
   background: linear-gradient(90deg, transparent, rgba(95,211,232,.28), rgba(242,200,121,.2), transparent);
 }
+
+/* ═══════════════ 更浓的芙宁娜：全屏舞台边框 ═══════════════ */
+body::before {
+  content: ''; position: fixed; inset: 8px; z-index: 60; pointer-events: none;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 200, 121, .20);
+  box-shadow:
+    inset 0 0 80px rgba(95, 211, 232, .07),
+    inset 0 0 0 1px rgba(95, 211, 232, .05);
+}
+body::after {
+  content: ''; position: fixed; inset: 8px; z-index: 60; pointer-events: none;
+  border-radius: 16px;
+  background:
+    radial-gradient(140px 140px at 0 0, rgba(242, 200, 121, .16), transparent 70%),
+    radial-gradient(140px 140px at 100% 0, rgba(242, 200, 121, .16), transparent 70%),
+    radial-gradient(180px 180px at 0 100%, rgba(95, 211, 232, .13), transparent 72%),
+    radial-gradient(180px 180px at 100% 100%, rgba(95, 211, 232, .13), transparent 72%);
+}
+
+/* 侧栏水波加高，更像水面 */
+.waves { height: 78px; opacity: .55; }
+
+/* 品牌徽记：金环 + 呼吸光 */
+.logo-mark {
+  box-shadow:
+    0 5px 16px rgba(95, 211, 232, .35),
+    0 0 0 1px rgba(242, 200, 121, .35),
+    0 0 18px rgba(95, 211, 232, .25);
+}
+
+/* 花纹宝石呼吸 */
+.orn-gem { animation: gemPulse 3.8s ease-in-out infinite; }
+@keyframes gemPulse {
+  0%, 100% { opacity: .55; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+/* 标题下的金线轻微流动 */
+.topbar h1::after {
+  background: linear-gradient(90deg, var(--accent), var(--gold), var(--accent));
+  background-size: 200% 100%;
+  animation: lineFlow 5s linear infinite;
+}
+@keyframes lineFlow {
+  from { background-position: 0% 0; }
+  to { background-position: 200% 0; }
+}
+
+/* 气泡更少更淡（数量已由模板控制） */
+.bubbles span { width: 7px; height: 7px; border-color: rgba(95, 211, 232, .16); }
 </style>
 
 
