@@ -39,5 +39,9 @@ public interface MemoryRemoteClient {
 
     /** 管理端：审核拒绝。 */
     void reject(String scopeId, String publicId, String reason);
+
+    /** 管理端：清空该 scope 下所有记忆。 */
+    String purgeAll(String scopeId, String confirm);
 }
+
 

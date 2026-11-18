@@ -204,6 +204,23 @@ async function retryDeadEvents() {
     error.value = e.message;
   }
 }
+async function purgeAllMemories() {
+  const typed = prompt('这会删除全部长期记忆且不可恢复。\n请输入「清空所有记忆」确认：');
+  if (typed !== '清空所有记忆') {
+    if (typed !== null) flash('已取消（确认文字不匹配）');
+    return;
+  }
+  try {
+    const res = await api('/memory/records/purge', {
+      method: 'POST',
+      body: JSON.stringify({ confirm: 'PURGE' }),
+    });
+    flash(`已清空 ${res.purged} 条记忆`);
+    await loadMemoryAdmin();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 async function resetContext() {
   if (!confirm('清空上下文？当前会话会归档，下一条消息开始新会话（聊天记录与长期记忆都会保留）。')) return;
   try {
@@ -556,6 +573,7 @@ watch(view, (v) => {
             <button class="mini" :class="{ primary: memFilter === 'rejected' }" @click="setMemFilter('rejected')">已拒绝</button>
             <button class="mini" :class="{ primary: memFilter === '' }" @click="setMemFilter('')">全部</button>
             <span class="sub">共 {{ memRecords.length }} 条</span>
+            <button class="mini ghost" style="margin-left: auto; color: #cf222e;" @click="purgeAllMemories">清空所有记忆</button>
           </div>
 
           <div v-for="m in memRecords" :key="m.public_id" class="card">
@@ -884,5 +902,6 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
   .split { grid-template-columns: 1fr; }
 }
 </style>
+
 
 

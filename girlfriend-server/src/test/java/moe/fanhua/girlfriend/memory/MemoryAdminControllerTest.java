@@ -82,5 +82,23 @@ class MemoryAdminControllerTest {
         assertThatThrownBy(offline::stats).isInstanceOf(BusinessException.class)
                 .hasMessageContaining("未启用");
     }
-}
+    @Test
+    void purgeRequiresExplicitConfirmation() {
+        assertThatThrownBy(() -> controller.purge(new MemoryAdminController.PurgeRequest("")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("PURGE");
+        assertThatThrownBy(() -> controller.purge(null))
+                .isInstanceOf(BusinessException.class);
+        verify(client, org.mockito.Mockito.never()).purgeAll(anyString(), anyString());
+    }
 
+    @Test
+    void purgeRunsWithConfirmation() {
+        when(client.purgeAll("scope-abc", "PURGE")).thenReturn("{\"purged\":3}");
+
+        Map<?, ?> result = controller.purge(new MemoryAdminController.PurgeRequest("PURGE")).data();
+
+        assertThat(result.get("purged")).isEqualTo(3);
+        verify(client).purgeAll("scope-abc", "PURGE");
+    }
+}

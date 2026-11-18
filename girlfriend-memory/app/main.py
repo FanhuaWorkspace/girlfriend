@@ -275,6 +275,35 @@ def stats() -> dict:
     }
 
 
+class PurgeRequest(BaseModel):
+    confirm: str = ""
+
+
+@app.post("/v1/memories/purge", dependencies=[Depends(require_token)])
+def purge_memories(payload: PurgeRequest, x_scope_id: str = Header(alias="X-Scope-Id")) -> dict:
+    """清空该 scope 下所有记忆（软删 + 向量删除事件）。必须传 confirm=PURGE。"""
+    if payload.confirm != "PURGE":
+        raise HTTPException(status_code=400, detail="必须传 confirm=PURGE 才能清空")
+    rows = db.query(
+        "SELECT id, public_id, scope_id, owner_id, category, content, current_version "
+        "FROM memory_records WHERE scope_id=%s AND deleted_at IS NULL",
+        (x_scope_id,),
+    )
+    for record in rows:
+        db.execute(
+            "UPDATE memory_records SET status='deleted', deleted_at=UTC_TIMESTAMP(3), "
+            "lock_version=lock_version+1 WHERE id=%s",
+            (record["id"],),
+        )
+        db.insert_returning_id(
+            "INSERT INTO memory_deletion_jobs (memory_id, requested_by, authorization_reference, status, mysql_completed) "
+            "VALUES (%s, 'purge', 'bulk', 'pending', 1)",
+            (record["id"],),
+        )
+        enqueue("delete", record, "deleted")
+    return {"purged": len(rows)}
+
+
 @app.get("/v1/memories/{public_id}", dependencies=[Depends(require_token)])
 def get_memory(public_id: str) -> dict:
     record = find_record(public_id)
@@ -500,5 +529,6 @@ def mem0_delete(payload: Mem0DeleteRequest) -> dict:
     else:
         memory.delete_all(user_id=payload.user_id)
     return {"ok": True}
+
 
 

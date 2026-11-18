@@ -149,6 +149,11 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
                 props.getTimeoutMs() * 5, scopeId, null);
     }
 
+    @Override
+    public String purgeAll(String scopeId, String confirm) {
+        return post("/v1/memories/purge", Map.of("confirm", confirm), props.getTimeoutMs() * 10, scopeId, null);
+    }
+
     private String get(String path, String scopeId) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(props.getBaseUrl() + path))
@@ -184,6 +189,7 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
     public record Item(String publicId, String content, String category) {
     }
 }
+
 
 
 

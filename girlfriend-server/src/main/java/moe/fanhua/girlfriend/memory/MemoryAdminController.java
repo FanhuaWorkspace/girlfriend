@@ -41,6 +41,23 @@ public class MemoryAdminController {
     public record ReviewRequest(String reason) {
     }
 
+    public record PurgeRequest(String confirm) {
+    }
+
+    /**
+     * 清空所有记忆（不可逆）。必须显式传 confirm=PURGE，避免误调用。
+     */
+    @PostMapping("/records/purge")
+    public ApiResponse<Map> purge(@RequestBody(required = false) PurgeRequest request) {
+        if (request == null || !"PURGE".equals(request.confirm())) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "必须传 confirm=PURGE 才能清空所有记忆");
+        }
+        Map<String, Object> result = read(client().purgeAll(scope(), "PURGE"));
+        org.slf4j.LoggerFactory.getLogger(MemoryAdminController.class)
+                .warn("memory purge executed scope={} result={}", scope(), result);
+        return ApiResponse.ok(result);
+    }
+
     @GetMapping("/stats")
     public ApiResponse<Map> stats() {
         return ApiResponse.ok(read(client().stats()));
