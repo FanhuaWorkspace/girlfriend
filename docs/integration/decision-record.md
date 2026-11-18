@@ -14,7 +14,7 @@
 |---|---|---|
 | **D1** | Project Memory 作为**独立服务**（不是嵌入模块） | 新增一个进程/容器；Girlfriend 只通过 REST 调用；不跨库直连 |
 | **D2** | 使用 **Mem0 OSS sidecar**（Python + FastAPI 包装） | 新增 Python 运行时；需处理 Mem0 历史默认 SQLite 的问题 |
-| **D3** | Embedding 用**本地 BGE-M3** | 需要模型文件 + 推理运行时；1024 维；CPU 推理 |
+| **D3** | Embedding 用**本地 BGE-M3** → **已改为 bge-small-zh-v1.5（512 维）** | 内存从 ~1.25 GB 降到 ~150 MB，宿主可承受；语义质量略降，P3 用真实数据对比 |
 
 组合后的目标形态：
 
