@@ -1275,7 +1275,24 @@ body::after {
 .main > .banner,
 .main > .loading { max-width: 1080px; }
 
-.topbar { margin: 0; padding-right: 0; }
+/* 顶栏抵消 main 的左右内边距，背景铺满整宽 */
+.topbar {
+  margin-left: -28px;
+  margin-right: -28px;
+  padding: 18px 28px 12px;
+  background: linear-gradient(180deg,
+    rgba(7, 13, 24, .88) 0%,
+    rgba(7, 13, 24, .58) 70%,
+    rgba(7, 13, 24, 0) 100%);
+  backdrop-filter: blur(10px) saturate(1.1);
+}
+@media (max-width: 900px) {
+  .topbar {
+    margin-left: -14px;
+    margin-right: -14px;
+    padding: 16px 14px 10px;
+  }
+}
 
 /* 2) 壁纸层：放到内容之下（负层级），避免盖住文字 */
 .wallpaper {
