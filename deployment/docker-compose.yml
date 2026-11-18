@@ -75,6 +75,58 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # ---------------------------------------------------------------- Project Memory
+  # 仅内网，无宿主端口。独立 mem_limit，避免挤压 Mailu。
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: girlfriend-qdrant
+    restart: unless-stopped
+    profiles: ["memory"]
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    mem_limit: 200m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  memory-service:
+    build:
+      context: ../girlfriend-memory
+      dockerfile: Dockerfile
+    image: girlfriend-memory:${MEMORY_TAG:-p3}
+    container_name: girlfriend-memory
+    restart: unless-stopped
+    profiles: ["memory"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MEMORY_DB_HOST: mysql
+      MEMORY_DB_PORT: 3306
+      MEMORY_DB_NAME: ${DB_NAME}
+      MEMORY_DB_USER: memory_service
+      MEMORY_DB_PASSWORD: ${MEMORY_DB_PASSWORD}
+      MEMORY_SERVICE_TOKEN: ${MEMORY_SERVICE_TOKEN}
+      QDRANT_URL: http://qdrant:6333
+      MEMORY_COLLECTION: memory_v1
+      MEMORY_EMBEDDING_MODEL: ${MEMORY_EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+      MEMORY_EMBEDDING_DIMS: ${MEMORY_EMBEDDING_DIMS:-512}
+      MEMORY_CACHE_DIR: /data/models
+      MEMORY_OUTBOX_ENABLED: "true"
+      MEMORY_OUTBOX_INTERVAL_SECONDS: "10"
+      MEMORY_MEM0_POC: ${MEMORY_MEM0_POC:-false}
+      TZ: UTC
+    volumes:
+      - ./data/memory/models:/data/models
+    mem_limit: 450m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   # NapCat（OneBot 11 协议端）。默认不随 up 启动，需显式 --profile qq 或 up -d napcat。
   # 注意：官方镜像 mlikiowa/napcat-docker 已下线，此处使用社区自动构建镜像（与官方同代码、同路径）。
   napcat:

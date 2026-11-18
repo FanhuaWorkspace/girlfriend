@@ -43,3 +43,7 @@ dist/
 .astro/
 .npm-cache/
 girlfriend-server/src/main/resources/static/admin/
+
+# 本地模型文件（91MB，不入库）
+.models/
+
