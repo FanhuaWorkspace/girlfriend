@@ -486,6 +486,7 @@ watch(view, (v) => {
   <div class="shell">
     <aside v-if="token" class="side">
       <div class="brand"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2s6.2 6.6 6.2 10.6a6.2 6.2 0 0 1-12.4 0C5.8 9.8 12 3.2 12 3.2z"/><path d="M9.6 13.6a2.6 2.6 0 0 0 2.6 2.6"/></svg></span><span class="brand-text">Project Girlfriend<span class="brand-sub">FURINA · 记忆控制台</span></span></div>
+      <div class="ornament"><span class="orn-line"></span><span class="orn-gem">✦</span><span class="orn-line"></span></div>
       <nav>
         <button
           v-for="[key, label] in navItems"
@@ -500,11 +501,22 @@ watch(view, (v) => {
           <span>{{ label }}</span>
         </button>
       </nav>
+      <div class="waves" aria-hidden="true">
+        <svg viewBox="0 0 240 60" preserveAspectRatio="none">
+          <path class="wave wave-a" d="M0,32 C40,12 80,12 120,32 C160,52 200,52 240,32 L240,60 L0,60 Z" />
+          <path class="wave wave-b" d="M0,40 C50,22 90,22 120,40 C150,58 200,50 240,40 L240,60 L0,60 Z" />
+        </svg>
+      </div>
       <div class="who">
         <div class="who-name">{{ username }}</div>
         <button class="logout" @click="logout()">退出</button>
       </div>
     </aside>
+
+    <div class="bubbles" aria-hidden="true">
+      <span v-for="i in 14" :key="'b' + i"
+            :style="{ left: ((i * 7) % 100) + '%', animationDelay: (i * 0.9) + 's', animationDuration: (10 + (i % 6) * 2) + 's' }" />
+    </div>
 
     <main class="main">
       <header v-if="token" class="topbar">
@@ -521,13 +533,16 @@ watch(view, (v) => {
       <section v-if="!token" class="login">
         <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2s6.2 6.6 6.2 10.6a6.2 6.2 0 0 1-12.4 0C5.8 9.8 12 3.2 12 3.2z"/><path d="M9.6 13.6a2.6 2.6 0 0 0 2.6 2.6"/></svg></div>
         <h1>Project Girlfriend</h1>
-        <p class="hint">管理后台 · 仅限所有者</p>
+        <p class="hint"><span class="crown">♛</span> 永无谢幕的沙龙 · 仅限所有者</p>
         <label>用户名<input v-model="loginForm.username" autocomplete="username" /></label>
         <label>密码<input v-model="loginForm.password" type="password" autocomplete="current-password" @keyup.enter="login" /></label>
         <button class="primary block" @click="login">登录</button>
       </section>
 
-      <section v-else-if="loading" class="loading">加载中…</section>
+      <section v-else-if="loading" class="loading">
+          <span class="drops"><i></i><i></i><i></i></span>
+          <span>正在打捞记忆…</span>
+        </section>
 
       <template v-else>
         <section v-if="view === 'overview'">
@@ -863,7 +878,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.shell { display: flex; min-height: 100vh; }
+.shell { display: flex; min-height: 100vh; position: relative; z-index: 1; }
 
 /* ── 侧栏 ───────────────────────────────────────────── */
 .side {
@@ -1089,7 +1104,70 @@ tbody tr:hover { background: rgba(95, 211, 232, .04); }
   .main { padding: 0 14px 28px; }
   .split { grid-template-columns: 1fr; }
 }
+
+/* ═══════════════ 芙宁娜装饰 ═══════════════ */
+
+/* 品牌下的金色花纹 */
+.ornament { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.orn-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(242, 200, 121, .45), transparent); }
+.orn-gem { color: var(--gold); font-size: 10px; text-shadow: 0 0 10px rgba(242, 200, 121, .65); }
+
+/* 侧栏底部水波 */
+.waves { position: relative; height: 44px; margin-top: auto; overflow: hidden; opacity: .6; pointer-events: none; }
+.waves svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wave-a { fill: rgba(95, 211, 232, .16); animation: waveShift 12s linear infinite; }
+.wave-b { fill: rgba(74, 141, 255, .13); animation: waveShift 18s linear infinite reverse; }
+@keyframes waveShift { from { transform: translateX(0); } to { transform: translateX(-240px); } }
+
+/* 背景气泡 */
+.bubbles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.bubbles span {
+  position: absolute; bottom: -70px; width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.55), rgba(95,211,232,.18) 62%, transparent 72%);
+  border: 1px solid rgba(95, 211, 232, .22);
+  animation-name: bubbleRise; animation-timing-function: linear; animation-iteration-count: infinite;
+}
+@keyframes bubbleRise {
+  0% { transform: translateY(0) scale(.75); opacity: 0; }
+  12% { opacity: .5; }
+  100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
+}
+
+/* 水滴加载 */
+.loading { display: flex; align-items: center; gap: 10px; }
+.drops { display: inline-flex; gap: 5px; }
+.drops i {
+  width: 8px; height: 11px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  animation: dropJump 1.1s ease-in-out infinite;
+}
+.drops i:nth-child(2) { animation-delay: .15s; }
+.drops i:nth-child(3) { animation-delay: .3s; }
+@keyframes dropJump {
+  0%, 100% { transform: translateY(0); opacity: .55; }
+  50% { transform: translateY(-7px); opacity: 1; }
+}
+
+/* 皇冠与沙龙文案 */
+.crown { color: var(--gold); text-shadow: 0 0 12px rgba(242, 200, 121, .6); }
+
+/* 主按钮水面反光 */
+button.primary { position: relative; overflow: hidden; }
+button.primary::after {
+  content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent);
+  transform: skewX(-18deg); transition: left .6s ease;
+}
+button.primary:hover::after { left: 120%; }
+
+/* 顶栏水光线 */
+.topbar::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(95,211,232,.28), rgba(242,200,121,.2), transparent);
+}
 </style>
+
+
 
 
 
