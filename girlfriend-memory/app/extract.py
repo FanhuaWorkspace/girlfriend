@@ -51,9 +51,10 @@ def persist_candidates(
         # 2) 再做语义去重（候选也已入向量，所以能比到 pending）
         try:
             vector = embedding.embed(fact)
-            hits = qdrant_store.search(vector, scope_id, limit=1, status=None)
-            if hits:
-                verdict = core.similarity_verdict(float(hits[0].score))
+            hits = qdrant_store.search(vector, scope_id, limit=3, status=None)
+            live = [h for h in hits if _is_live(h)]
+            if live:
+                verdict = core.similarity_verdict(float(live[0].score))
         except Exception as exc:  # 向量不可用时仍允许入库（标记未去重）
             log.warning("dedupe skipped: %s", exc)
             verdict = "UNDEDUPED"
@@ -108,3 +109,16 @@ def persist_candidates(
             except Exception as exc:
                 log.warning("index pending failed: %s", exc)
     return created
+def _is_live(hit) -> bool:
+    """去重前回查 MySQL：孤儿向量（记录已删）不算重复，并顺手清理。"""
+    try:
+        rows = db.query(
+            "SELECT 1 FROM memory_records WHERE id=%s AND deleted_at IS NULL LIMIT 1",
+            (int(hit.id),),
+        )
+        if rows:
+            return True
+        qdrant_store.delete(int(hit.id))
+        return False
+    except Exception:
+        return False

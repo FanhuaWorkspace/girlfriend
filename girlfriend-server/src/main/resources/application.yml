@@ -85,3 +85,11 @@ app:
     min-messages: ${SUMMARY_MIN_MESSAGES:40}
     chunk-size: ${SUMMARY_CHUNK_SIZE:20}
     max-transcript-messages: ${SUMMARY_MAX_TRANSCRIPT:60}
+  memory:
+    remote:
+      # P5：远程记忆服务（memory-service）。关闭时回退到本地规则检索。
+      enabled: ${APP_MEMORY_REMOTE_ENABLED:false}
+      base-url: ${APP_MEMORY_REMOTE_BASE_URL:http://memory-service:8100}
+      token: ${APP_MEMORY_REMOTE_TOKEN:}
+      timeout-ms: ${APP_MEMORY_REMOTE_TIMEOUT_MS:800}
+      extract-enabled: ${APP_MEMORY_REMOTE_EXTRACT_ENABLED:true}

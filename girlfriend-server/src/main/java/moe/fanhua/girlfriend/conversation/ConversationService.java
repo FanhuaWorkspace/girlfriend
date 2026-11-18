@@ -49,6 +49,8 @@ public class ConversationService {
     private final LlmGateway llmGateway;
     private final moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever;
     private final moe.fanhua.girlfriend.memory.MemoryService memoryService;
+    private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider;
+    private final moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties;
     private final SummarizationService summarizationService;
     private final TransactionTemplate tx;
 
@@ -70,6 +72,8 @@ public class ConversationService {
                                LlmGateway llmGateway,
                                moe.fanhua.girlfriend.memory.MemoryRetriever memoryRetriever,
                                moe.fanhua.girlfriend.memory.MemoryService memoryService,
+                               org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider,
+                               moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties,
                                SummarizationService summarizationService,
                                TransactionTemplate tx) {
         this.userRepository = userRepository;
@@ -82,6 +86,8 @@ public class ConversationService {
         this.llmGateway = llmGateway;
         this.memoryRetriever = memoryRetriever;
         this.memoryService = memoryService;
+        this.remoteClientProvider = remoteClientProvider;
+        this.remoteProperties = remoteProperties;
         this.summarizationService = summarizationService;
         this.tx = tx;
     }
@@ -156,7 +162,7 @@ public class ConversationService {
                 .orElse(null);
 
         Emotion emotion = emotionService.update(conversation.getId(), message.text());
-        List<String> memories = memoryRetriever.retrieve(conversation.getUserId(), message.text(), 5);
+        List<String> memories = retrieveMemories(conversation, message.text());
 
         PromptInput promptInput = new PromptInput(
                 config, summary, memories, recent, message.text(), emotion, emotionService.isEnabled());
@@ -197,12 +203,28 @@ public class ConversationService {
             return saved.getId();
         });
 
-        // 候选记忆抽取：规则实现、开销极小，放在回复之后且失败不影响回复
-        try {
-            memoryService.extractAndSave(conversation.getUserId(), conversation.getId(),
-                    message.text(), message.externalId());
-        } catch (RuntimeException ex) {
-            log.warn("memory extraction failed conversationId={} error={}", conversation.getId(), ex.getMessage());
+        // 候选记忆抽取：远程服务开启时异步抽取（一次模型调用，不能阻塞回复），否则用本地规则
+        moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient remoteClient = remoteClientProvider.getIfAvailable();
+        if (remoteClient != null && remoteProperties.isExtractEnabled()) {
+            String scope = scopeOf(conversation.getUserId());
+            Long userId = conversation.getUserId();
+            String conversationPublicId = conversation.getPublicId();
+            String text = message.text();
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try {
+                    remoteClient.extract(scope, userId, conversationPublicId, null, text);
+                } catch (RuntimeException ex) {
+                    log.warn("remote memory extraction failed conversationId={} error={}",
+                            conversationPublicId, ex.getMessage());
+                }
+            });
+        } else {
+            try {
+                memoryService.extractAndSave(conversation.getUserId(), conversation.getId(),
+                        message.text(), message.externalId());
+            } catch (RuntimeException ex) {
+                log.warn("memory extraction failed conversationId={} error={}", conversation.getId(), ex.getMessage());
+            }
         }
 
         // 会话摘要：异步执行，失败不影响回复（会额外消耗一次模型调用）
@@ -216,6 +238,30 @@ public class ConversationService {
 
         long latency = System.currentTimeMillis() - started;
         return new ReplyResult(conversation.getPublicId(), reply, degraded, false, latency, assistantMessageId);
+    }
+
+    /**
+     * 记忆检索：远程服务开启且返回结果时用语义检索，否则（含异常/空结果）回退本地规则检索。
+     */
+    private List<String> retrieveMemories(ConversationEntity conversation, String text) {
+        moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient remote = remoteClientProvider.getIfAvailable();
+        if (remote != null) {
+            try {
+                List<String> remoteMemories = remote.search(scopeOf(conversation.getUserId()), text, 5);
+                if (remoteMemories != null && !remoteMemories.isEmpty()) {
+                    return remoteMemories;
+                }
+            } catch (RuntimeException ex) {
+                log.warn("remote memory search failed, fallback to local: {}", ex.getMessage());
+            }
+        }
+        return memoryRetriever.retrieve(conversation.getUserId(), text, 5);
+    }
+
+    private String scopeOf(Long userId) {
+        return userRepository.findById(userId)
+                .map(UserEntity::getPublicId)
+                .orElse(String.valueOf(userId));
     }
 
     private ConversationEntity resolveConversation(InboundMessage message) {
@@ -267,3 +313,5 @@ public class ConversationService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 26);
     }
 }
+
+

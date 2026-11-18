@@ -78,9 +78,16 @@ class ConversationServiceTest {
             return null;
         }).when(tx).executeWithoutResult(any());
 
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(remoteProvider.getIfAvailable()).thenReturn(null);
+
         service = new ConversationService(userRepository, conversationRepository, messageRepository,
                 summaryRepository, personaService, emotionService, promptBuilder, llmGateway,
-                memoryRetriever, memoryService, summarizationService, tx);
+                memoryRetriever, memoryService, remoteProvider,
+                new moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties(),
+                summarizationService, tx);
         ReflectionTestUtils.setField(service, "recentLimit", 20);
         ReflectionTestUtils.setField(service, "maxContextChars", 6000);
 
@@ -162,3 +169,4 @@ class ConversationServiceTest {
         verifyNoInteractions(llmGateway);
     }
 }
+
