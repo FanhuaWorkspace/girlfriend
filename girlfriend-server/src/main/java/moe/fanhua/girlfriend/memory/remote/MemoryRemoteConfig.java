@@ -17,4 +17,21 @@ public class MemoryRemoteConfig {
     public MemoryRemoteClient memoryRemoteClient(MemoryRemoteProperties properties) {
         return new HttpMemoryRemoteClient(properties);
     }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "app.memory.remote", name = "enabled", havingValue = "true")
+    public moe.fanhua.girlfriend.memory.tools.MemoryToolExecutor memoryToolExecutor(MemoryRemoteClient client) {
+        return new moe.fanhua.girlfriend.memory.tools.MemoryToolExecutor(client);
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "app.tools", name = "enabled", havingValue = "true")
+    public moe.fanhua.girlfriend.memory.tools.MemoryTools memoryTools(
+            moe.fanhua.girlfriend.llm.LlmProviderRepository providerRepository,
+            moe.fanhua.girlfriend.crypto.AesGcmCipher cipher,
+            moe.fanhua.girlfriend.memory.tools.MemoryToolExecutor executor,
+            @org.springframework.beans.factory.annotation.Value("${app.tools.intent-keywords:}") String keywords) {
+        return new moe.fanhua.girlfriend.memory.tools.MemoryTools(providerRepository, cipher, executor, keywords);
+    }
 }
+

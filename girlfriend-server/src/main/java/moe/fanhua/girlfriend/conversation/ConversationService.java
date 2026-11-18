@@ -51,6 +51,7 @@ public class ConversationService {
     private final moe.fanhua.girlfriend.memory.MemoryService memoryService;
     private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider;
     private final moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties;
+    private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.tools.MemoryTools> toolsProvider;
     private final SummarizationService summarizationService;
     private final TransactionTemplate tx;
 
@@ -74,6 +75,7 @@ public class ConversationService {
                                moe.fanhua.girlfriend.memory.MemoryService memoryService,
                                org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider,
                                moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties,
+                               org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.tools.MemoryTools> toolsProvider,
                                SummarizationService summarizationService,
                                TransactionTemplate tx) {
         this.userRepository = userRepository;
@@ -88,6 +90,7 @@ public class ConversationService {
         this.memoryService = memoryService;
         this.remoteClientProvider = remoteClientProvider;
         this.remoteProperties = remoteProperties;
+        this.toolsProvider = toolsProvider;
         this.summarizationService = summarizationService;
         this.tx = tx;
     }
@@ -162,7 +165,20 @@ public class ConversationService {
                 .orElse(null);
 
         Emotion emotion = emotionService.update(conversation.getId(), message.text());
-        List<String> memories = retrieveMemories(conversation, message.text());
+        List<String> memories = new java.util.ArrayList<>(retrieveMemories(conversation, message.text()));
+        moe.fanhua.girlfriend.memory.tools.MemoryTools memoryTools = toolsProvider.getIfAvailable();
+        if (memoryTools != null) {
+            try {
+                List<String> toolResults = memoryTools.collect(message.text(),
+                        moe.fanhua.girlfriend.memory.tools.ToolContext.of(
+                                scopeOf(conversation.getUserId()), conversation.getUserId(), conversation.getPublicId()));
+                if (!toolResults.isEmpty()) {
+                    memories.addAll(toolResults);
+                }
+            } catch (RuntimeException ex) {
+                log.warn("memory tools failed: {}", ex.getMessage());
+            }
+        }
 
         PromptInput promptInput = new PromptInput(
                 config, summary, memories, recent, message.text(), emotion, emotionService.isEnabled());
@@ -313,5 +329,6 @@ public class ConversationService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 26);
     }
 }
+
 
 

@@ -93,3 +93,7 @@ app:
       token: ${APP_MEMORY_REMOTE_TOKEN:}
       timeout-ms: ${APP_MEMORY_REMOTE_TIMEOUT_MS:800}
       extract-enabled: ${APP_MEMORY_REMOTE_EXTRACT_ENABLED:true}
+  tools:
+    # P6：记忆工具调用（DeepSeek function calling）。默认关闭，灰度开启。
+    enabled: ${APP_TOOLS_ENABLED:false}
+    intent-keywords: ${APP_TOOLS_INTENT_KEYWORDS:}

@@ -92,6 +92,55 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
         }
     }
 
+    @Override
+    public String getMemoryJson(String scopeId, String publicId) {
+        return get("/v1/memories/" + publicId, scopeId);
+    }
+
+    @Override
+    public String getTimelineJson(String scopeId, String publicId) {
+        return get("/v1/memories/" + publicId + "/timeline", scopeId);
+    }
+
+    @Override
+    public void delete(String scopeId, String publicId) {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(props.getBaseUrl() + "/v1/memories/" + publicId))
+                .timeout(Duration.ofMillis(props.getTimeoutMs()))
+                .header("Authorization", "Bearer " + props.getToken())
+                .header("X-Scope-Id", scopeId == null ? "" : scopeId)
+                .header("X-Authorization-Ref", "conversation-tool")
+                .DELETE()
+                .build();
+        send(request, "/v1/memories/{id}");
+    }
+
+    private String get(String path, String scopeId) {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(props.getBaseUrl() + path))
+                .timeout(Duration.ofMillis(props.getTimeoutMs()))
+                .header("Authorization", "Bearer " + props.getToken())
+                .header("X-Scope-Id", scopeId == null ? "" : scopeId)
+                .GET()
+                .build();
+        return send(request, path);
+    }
+
+    private String send(HttpRequest request, String label) {
+        try {
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                throw new IllegalStateException("memory-service " + label + " returned " + response.statusCode());
+            }
+            return response.body();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("memory-service interrupted", ex);
+        } catch (Exception ex) {
+            throw new IllegalStateException("memory-service unavailable: " + ex.getMessage(), ex);
+        }
+    }
+
     public record SearchResponse(Data data) {
     }
 
@@ -101,4 +150,5 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
     public record Item(String publicId, String content, String category) {
     }
 }
+
 
