@@ -232,6 +232,49 @@ def retry_dead_events() -> dict:
     return {"retried": outbox.retry_dead()}
 
 
+@app.get("/v1/memories", dependencies=[Depends(require_token)])
+def list_memories(status: str | None = None, category: str | None = None, limit: int = 50,
+                  x_scope_id: str = Header(alias="X-Scope-Id")) -> dict:
+    sql = ("SELECT public_id, category, title, content, status, importance, confidence, "
+           "current_version, source_type, created_at, updated_at FROM memory_records "
+           "WHERE scope_id=%s AND deleted_at IS NULL")
+    params: list[Any] = [x_scope_id]
+    if status:
+        sql += " AND status=%s"
+        params.append(status)
+    if category:
+        sql += " AND category=%s"
+        params.append(category.upper())
+    sql += " ORDER BY id DESC LIMIT %s"
+    params.append(min(max(limit, 1), 200))
+    rows = db.query(sql, tuple(params))
+    return {"items": rows, "count": len(rows)}
+
+
+@app.get("/v1/outbox/dead", dependencies=[Depends(require_token)])
+def list_dead_events(limit: int = 50) -> dict:
+    rows = db.query(
+        "SELECT id, event_id, aggregate_id, event_type, retry_count, LEFT(last_error, 200) AS last_error, "
+        "created_at FROM memory_outbox WHERE status='dead' ORDER BY id DESC LIMIT %s",
+        (min(max(limit, 1), 200),),
+    )
+    return {"items": rows, "count": len(rows)}
+
+
+@app.get("/v1/stats", dependencies=[Depends(require_token)])
+def stats() -> dict:
+    rows = db.query("SELECT status, COUNT(*) AS c FROM memory_records WHERE deleted_at IS NULL GROUP BY status")
+    by_status = {r["status"]: int(r["c"]) for r in rows}
+    return {
+        "byStatus": by_status,
+        "pending": by_status.get("pending_review", 0),
+        "approved": by_status.get("approved", 0),
+        "outboxPending": outbox.pending_count(),
+        "outboxDead": outbox.dead_count(),
+        "points": qdrant_store.count(),
+    }
+
+
 @app.get("/v1/memories/{public_id}", dependencies=[Depends(require_token)])
 def get_memory(public_id: str) -> dict:
     record = find_record(public_id)

@@ -26,6 +26,11 @@ const taskLogs = ref({});
 const globalPaused = ref(false);
 const audit = ref([]);
 const usage = ref(null);
+const memStats = ref(null);
+const memRecords = ref([]);
+const memFilter = ref('pending_review');
+const memTimeline = ref(null);
+const deadEvents = ref([]);
 const configs = ref(null);
 const limitDraft = ref('');
 
@@ -121,8 +126,7 @@ async function loadView() {
       }
       if (activeConversation.value) await loadMessages(activeConversation.value);
     } else if (view.value === 'memories') {
-      memories.value = await api('/memories?status=ACTIVE');
-      candidates.value = await api('/memories/candidates');
+      await loadMemoryAdmin();
     } else if (view.value === 'models') {
       providers.value = await api('/llm/providers');
     } else if (view.value === 'tasks') {
@@ -158,6 +162,48 @@ async function savePersona() {
   }
 }
 
+async function loadMemoryAdmin() {
+  memStats.value = await api('/memory/stats').catch(() => null);
+  memRecords.value = await api(`/memory/records?status=${memFilter.value}&limit=100`).catch(() => ({ items: [] }))
+    ?.items || [];
+  deadEvents.value = (await api('/memory/outbox/dead?limit=20').catch(() => null))?.items || [];
+}
+
+async function setMemFilter(status) {
+  memFilter.value = status;
+  memRecords.value = (await api(`/memory/records?status=${status}&limit=100`).catch(() => ({ items: [] })))?.items || [];
+}
+
+async function openTimeline(publicId) {
+  try {
+    memTimeline.value = await api(`/memory/records/${publicId}/timeline`);
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function reviewMemory(publicId, action) {
+  try {
+    await api(`/memory/records/${publicId}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: action === 'approve' ? 'admin approved' : 'admin rejected' }),
+    });
+    flash(action === 'approve' ? '已通过' : '已拒绝');
+    await loadMemoryAdmin();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function retryDeadEvents() {
+  try {
+    await api('/memory/outbox/retry-dead', { method: 'POST', body: '{}' });
+    flash('已重新入队');
+    await loadMemoryAdmin();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 async function approveCandidate(id) {
   try {
     await api(`/memories/candidates/${id}/approve`, { method: 'POST', body: '{}' });
@@ -481,21 +527,64 @@ watch(view, (v) => {
         </section>
 
         <section v-else-if="view === 'memories'">
-          <h3>待审核候选（{{ candidates.length }}）</h3>
-          <div v-for="c in candidates" :key="c.publicId" class="card row">
-            <span class="tag">{{ c.type }}</span>
-            <span class="grow">{{ c.content }}</span>
-            <button class="mini" @click="approveCandidate(c.publicId)">通过</button>
-            <button class="mini ghost" @click="rejectCandidate(c.publicId)">拒绝</button>
+          <div v-if="memStats" class="cards">
+            <div class="card"><div class="k">待审核</div><div class="v">{{ memStats.pending }}</div></div>
+            <div class="card"><div class="k">已生效</div><div class="v">{{ memStats.approved }}</div></div>
+            <div class="card"><div class="k">向量点</div><div class="v">{{ memStats.points }}</div></div>
+            <div class="card"><div class="k">死信</div><div class="v" :class="memStats.outboxDead ? 'down' : ''">{{ memStats.outboxDead }}</div></div>
           </div>
-          <p v-if="!candidates.length" class="hint">暂无候选。聊几句含偏好或约定的话，系统会自动抽取。</p>
-          <h3>已生效（{{ memories.length }}）</h3>
-          <div v-for="m in memories" :key="m.publicId" class="card row">
-            <span class="tag">{{ m.type }}</span>
-            <span class="grow">{{ m.content }}</span>
-            <button class="mini ghost" @click="deleteMemory(m.publicId)">删除</button>
+
+          <div class="row" style="margin-top: 12px;">
+            <button class="mini" :class="{ primary: memFilter === 'pending_review' }" @click="setMemFilter('pending_review')">待审核</button>
+            <button class="mini" :class="{ primary: memFilter === 'approved' }" @click="setMemFilter('approved')">已生效</button>
+            <button class="mini" :class="{ primary: memFilter === 'rejected' }" @click="setMemFilter('rejected')">已拒绝</button>
+            <button class="mini" :class="{ primary: memFilter === '' }" @click="setMemFilter('')">全部</button>
+            <span class="sub">共 {{ memRecords.length }} 条</span>
           </div>
-          <p v-if="!memories.length" class="hint">还没有生效的记忆。</p>
+
+          <div v-for="m in memRecords" :key="m.public_id" class="card">
+            <div class="row between">
+              <div>
+                <span class="tag">{{ m.category }}</span>
+                <span class="tag" :class="m.status === 'approved' ? '' : 'warn'">{{ m.status }}</span>
+                <span class="sub">v{{ m.current_version }} · {{ m.source_type }}</span>
+              </div>
+              <div class="row">
+                <button class="mini ghost" @click="openTimeline(m.public_id)">时间线</button>
+                <button v-if="m.status === 'pending_review'" class="mini" @click="reviewMemory(m.public_id, 'approve')">通过</button>
+                <button v-if="m.status === 'pending_review'" class="mini ghost" @click="reviewMemory(m.public_id, 'reject')">拒绝</button>
+              </div>
+            </div>
+            <div class="grow">{{ m.content }}</div>
+            <div class="sub">{{ m.created_at }}</div>
+          </div>
+          <p v-if="!memRecords.length" class="hint">该状态下没有记忆。</p>
+
+          <div v-if="memTimeline" class="card">
+            <div class="row between">
+              <strong>时间线：{{ memTimeline.record?.public_id }}</strong>
+              <button class="mini ghost" @click="memTimeline = null">关闭</button>
+            </div>
+            <div class="grow">{{ memTimeline.record?.content }}</div>
+            <h3>版本</h3>
+            <div v-for="v in memTimeline.versions" :key="v.version_number" class="sub">
+              v{{ v.version_number }} · {{ v.change_type }} · {{ v.approval_status }} · {{ v.created_at }}
+            </div>
+            <h3>审核</h3>
+            <div v-for="(r, i) in memTimeline.reviews" :key="i" class="sub">
+              {{ r.decision }} by {{ r.reviewer_id }} · {{ r.reason }} · {{ r.created_at }}
+            </div>
+          </div>
+
+          <template v-if="deadEvents.length">
+            <h3>死信（{{ deadEvents.length }}）</h3>
+            <div v-for="d in deadEvents" :key="d.event_id" class="card row">
+              <span class="tag warn">{{ d.event_type }}</span>
+              <span class="grow sub">{{ d.last_error }}</span>
+              <span class="sub">重试 {{ d.retry_count }} 次</span>
+            </div>
+            <button class="mini" @click="retryDeadEvents">全部重试</button>
+          </template>
         </section>
 
         <section v-else-if="view === 'models'">
@@ -778,3 +867,4 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
   .split { grid-template-columns: 1fr; }
 }
 </style>
+

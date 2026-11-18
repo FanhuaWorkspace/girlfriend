@@ -115,6 +115,40 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
         send(request, "/v1/memories/{id}");
     }
 
+    @Override
+    public String listMemories(String scopeId, String status, int limit) {
+        String query = status == null || status.isBlank() ? "" : "?status=" + status;
+        String sep = query.isEmpty() ? "?" : "&";
+        return get("/v1/memories" + query + sep + "limit=" + limit, scopeId);
+    }
+
+    @Override
+    public String stats() {
+        return get("/v1/stats", null);
+    }
+
+    @Override
+    public String deadEvents(int limit) {
+        return get("/v1/outbox/dead?limit=" + limit, null);
+    }
+
+    @Override
+    public void retryDead() {
+        post("/v1/outbox/retry-dead", Map.of(), props.getTimeoutMs() * 5, null, null);
+    }
+
+    @Override
+    public void approve(String scopeId, String publicId, String reason) {
+        post("/v1/memories/" + publicId + "/approve", Map.of("reason", reason == null ? "" : reason),
+                props.getTimeoutMs() * 5, scopeId, null);
+    }
+
+    @Override
+    public void reject(String scopeId, String publicId, String reason) {
+        post("/v1/memories/" + publicId + "/reject", Map.of("reason", reason == null ? "" : reason),
+                props.getTimeoutMs() * 5, scopeId, null);
+    }
+
     private String get(String path, String scopeId) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(props.getBaseUrl() + path))
@@ -150,5 +184,6 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
     public record Item(String publicId, String content, String category) {
     }
 }
+
 
 

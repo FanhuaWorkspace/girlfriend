@@ -21,4 +21,23 @@ public interface MemoryRemoteClient {
 
     /** 删除记忆（软删）。调用方必须已确认授权。 */
     void delete(String scopeId, String publicId);
+
+    /** 管理端：按状态列出记忆（原始 JSON）。 */
+    String listMemories(String scopeId, String status, int limit);
+
+    /** 管理端：统计数据（原始 JSON）。 */
+    String stats();
+
+    /** 管理端：死信列表（原始 JSON）。 */
+    String deadEvents(int limit);
+
+    /** 管理端：重试所有死信。 */
+    void retryDead();
+
+    /** 管理端：审核通过。 */
+    void approve(String scopeId, String publicId, String reason);
+
+    /** 管理端：审核拒绝。 */
+    void reject(String scopeId, String publicId, String reason);
 }
+
