@@ -35,6 +35,8 @@ const memStats = ref(null);
 const memRecords = ref([]);
 const memFilter = ref('pending_review');
 const memTimeline = ref(null);
+const memError = ref('');
+const memLoading = ref(false);
 const deadEvents = ref([]);
 const configs = ref(null);
 const limitDraft = ref('');
@@ -182,16 +184,30 @@ async function savePersona() {
   }
 }
 
-async function loadMemoryAdmin() {
-  memStats.value = await api('/memory/stats').catch(() => null);
-  memRecords.value = await api(`/memory/records?status=${memFilter.value}&limit=100`).catch(() => ({ items: [] }))
-    ?.items || [];
-  deadEvents.value = (await api('/memory/outbox/dead?limit=20').catch(() => null))?.items || [];
+async function loadMemoryAdmin(retry = 1) {
+  memLoading.value = true;
+  try {
+    memStats.value = await api('/memory/stats');
+    const list = await api(`/memory/records?status=${memFilter.value}&limit=100`);
+    memRecords.value = list?.items || [];
+    deadEvents.value = (await api('/memory/outbox/dead?limit=20').catch(() => null))?.items || [];
+    memError.value = '';
+  } catch (e) {
+    // 首次打开偶发超时：自动重试一次，仍失败就把错误显式显示出来
+    if (retry > 0) {
+      await new Promise((r) => setTimeout(r, 500));
+      return loadMemoryAdmin(retry - 1);
+    }
+    memError.value = e.message || '记忆服务暂时不可用';
+    memRecords.value = [];
+  } finally {
+    memLoading.value = false;
+  }
 }
 
 async function setMemFilter(status) {
   memFilter.value = status;
-  memRecords.value = (await api(`/memory/records?status=${status}&limit=100`).catch(() => ({ items: [] })))?.items || [];
+  await loadMemoryAdmin(1);
 }
 
 async function openTimeline(publicId) {
@@ -797,6 +813,12 @@ watch(view, (v) => {
         </section>
 
         <section v-else-if="view === 'memories'">
+          <div v-if="memError" class="banner err">
+            {{ memError }}
+            <button class="mini" style="margin-left: 10px;" @click="loadMemoryAdmin()">重试</button>
+          </div>
+          <p v-else-if="memLoading && !memStats" class="hint">正在连接记忆服务…</p>
+
           <div v-if="memStats" class="cards">
             <div class="card"><div class="k">待审核</div><div class="v">{{ memStats.pending }}</div></div>
             <div class="card"><div class="k">已生效</div><div class="v">{{ memStats.approved }}</div></div>

@@ -126,17 +126,17 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
     public String listMemories(String scopeId, String status, int limit) {
         String query = status == null || status.isBlank() ? "" : "?status=" + status;
         String sep = query.isEmpty() ? "?" : "&";
-        return get("/v1/memories" + query + sep + "limit=" + limit, scopeId);
+        return get("/v1/memories" + query + sep + "limit=" + limit, scopeId, props.getAdminTimeoutMs());
     }
 
     @Override
     public String stats() {
-        return get("/v1/stats", null);
+        return get("/v1/stats", null, props.getAdminTimeoutMs());
     }
 
     @Override
     public String deadEvents(int limit) {
-        return get("/v1/outbox/dead?limit=" + limit, null);
+        return get("/v1/outbox/dead?limit=" + limit, null, props.getAdminTimeoutMs());
     }
 
     @Override
@@ -180,9 +180,13 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
     }
 
     private String get(String path, String scopeId) {
+        return get(path, scopeId, props.getTimeoutMs());
+    }
+
+    private String get(String path, String scopeId, long timeoutMs) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(props.getBaseUrl() + path))
-                .timeout(Duration.ofMillis(props.getTimeoutMs()))
+                .timeout(Duration.ofMillis(timeoutMs))
                 .header("Authorization", "Bearer " + props.getToken())
                 .header("X-Scope-Id", scopeId == null ? "" : scopeId)
                 .GET()

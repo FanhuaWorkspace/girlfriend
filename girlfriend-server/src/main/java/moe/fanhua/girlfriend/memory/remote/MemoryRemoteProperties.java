@@ -18,6 +18,8 @@ public class MemoryRemoteProperties {
     private long timeoutMs = 800;
     /** 是否在回复后异步抽取 */
     private boolean extractEnabled = true;
+    /** 管理端读取超时（列表/统计），比对话链路宽松 */
+    private long adminTimeoutMs = 3000;
 
     public boolean isEnabled() {
         return enabled;
@@ -57,5 +59,13 @@ public class MemoryRemoteProperties {
 
     public void setExtractEnabled(boolean extractEnabled) {
         this.extractEnabled = extractEnabled;
+    }
+
+    public long getAdminTimeoutMs() {
+        return adminTimeoutMs;
+    }
+
+    public void setAdminTimeoutMs(long adminTimeoutMs) {
+        this.adminTimeoutMs = adminTimeoutMs;
     }
 }
