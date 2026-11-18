@@ -121,7 +121,22 @@ public class OneBotGateway implements MessagingGateway {
         this.lastEventAt = Instant.now();
     }
 
+    private volatile RestClient cachedClient;
+
     private RestClient client() {
+        RestClient existing = cachedClient;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (cachedClient == null) {
+                cachedClient = buildClient();
+            }
+            return cachedClient;
+        }
+    }
+
+    private RestClient buildClient() {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
         factory.setReadTimeout(Duration.ofSeconds(20));
@@ -136,3 +151,4 @@ public class OneBotGateway implements MessagingGateway {
         return builder.build();
     }
 }
+

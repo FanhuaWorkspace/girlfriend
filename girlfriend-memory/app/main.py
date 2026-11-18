@@ -60,6 +60,14 @@ async def retention_worker() -> None:
         await asyncio.sleep(6 * 3600)
 
 
+def _warmup_embedding() -> None:
+    try:
+        embedding.embed("预热")
+        log.info("embedding warmed up")
+    except Exception as exc:
+        log.warning("embedding warmup failed: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
@@ -69,6 +77,10 @@ async def lifespan(app: FastAPI):
         log.warning("qdrant init failed: %s", exc)
 
     import asyncio
+    import threading
+
+    if os.environ.get("MEMORY_WARMUP", "true").lower() == "true":
+        threading.Thread(target=_warmup_embedding, daemon=True).start()
 
     task = asyncio.create_task(outbox.worker()) if settings.outbox_enabled else None
     retention = asyncio.create_task(retention_worker()
@@ -567,6 +579,7 @@ def mem0_delete(payload: Mem0DeleteRequest) -> dict:
     else:
         memory.delete_all(user_id=payload.user_id)
     return {"ok": True}
+
 
 
 

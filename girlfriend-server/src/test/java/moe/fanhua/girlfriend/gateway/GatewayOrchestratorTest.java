@@ -30,7 +30,7 @@ class GatewayOrchestratorTest {
         gateway = mock(MessagingGateway.class);
         messageRepository = mock(MessageRepository.class);
         orchestrator = new GatewayOrchestrator(conversationService, gateway,
-                new HumanTyping(false, 0, 0, 0, 0, 0, false), messageRepository);
+                new HumanTyping(false, 0, 0, 0, 0, 0, false, 0), messageRepository);
     }
 
     private InboundMessage message() {
@@ -84,3 +84,4 @@ class GatewayOrchestratorTest {
         verify(gateway, never()).send(any());
     }
 }
+

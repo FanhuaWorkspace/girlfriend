@@ -33,7 +33,7 @@ class HumanTypingTest {
 
     @Test
     void jitterStaysWithinBounds() {
-        HumanTyping typing = new HumanTyping(true, 1000, 500, 0, 0.3, 60000, false);
+        HumanTyping typing = new HumanTyping(true, 1000, 500, 0, 0.3, 60000, false, 60000);
         for (int i = 0; i < 50; i++) {
             long delay = typing.delayMillis("你好呀"); // 1000 + 3*500 = 2500
             assertThat(delay).isBetween(1750L, 3250L);
@@ -42,9 +42,10 @@ class HumanTypingTest {
 
     @Test
     void disabledDoesNothing() {
-        HumanTyping typing = new HumanTyping(false, 5000, 5000, 0, 0, 20000, true);
+        HumanTyping typing = new HumanTyping(false, 5000, 5000, 0, 0, 20000, true, 20000);
         long started = System.currentTimeMillis();
         typing.simulate(null, null, "很长很长很长的一段回复".repeat(20));
         assertThat(System.currentTimeMillis() - started).isLessThan(200);
     }
 }
+

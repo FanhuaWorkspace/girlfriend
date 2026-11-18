@@ -41,8 +41,12 @@ public class GatewayOrchestrator {
         java.util.List<String> segments = ChatMessageSplitter.split(result.reply());
         boolean allSent = true;
         String firstError = null;
-        for (String segment : segments) {
-            humanTyping.simulate(gateway, message, segment);
+        long typingBudget = humanTyping.totalBudgetMillis();
+        long typingStarted = System.currentTimeMillis();
+        for (int i = 0; i < segments.size(); i++) {
+            String segment = segments.get(i);
+            long remaining = typingBudget - (System.currentTimeMillis() - typingStarted);
+            humanTyping.simulate(gateway, message, segment, i == 0, remaining);
             SendResult one = gateway.send(new OutboundMessage(message.channel(), message.senderId(), segment));
             if (!one.success()) {
                 allSent = false;
@@ -69,5 +73,6 @@ public class GatewayOrchestrator {
         return result;
     }
 }
+
 
 

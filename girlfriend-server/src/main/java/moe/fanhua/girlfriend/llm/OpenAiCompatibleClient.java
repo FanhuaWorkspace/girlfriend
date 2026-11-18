@@ -92,18 +92,23 @@ public class OpenAiCompatibleClient implements LlmGateway {
         return body;
     }
 
-    private Map<String, Object> call(LlmProviderEntity provider, String apiKey, Map<String, Object> body) {
-        Duration timeout = Duration.ofMillis(provider.getTimeoutMs());
-        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
-        factory.setReadTimeout(timeout);
+    /** 复用 RestClient（含连接池），避免每次调用重建连接 */
+    private final java.util.Map<String, RestClient> clients = new java.util.concurrent.ConcurrentHashMap<>();
 
-        RestClient client = RestClient.builder()
-                .requestFactory(factory)
-                .baseUrl(provider.getBaseUrl())
-                .defaultHeader("Authorization", "Bearer " + apiKey)
-                .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                .build();
+    private Map<String, Object> call(LlmProviderEntity provider, String apiKey, Map<String, Object> body) {
+        String key = provider.getPublicId() + "|" + provider.getBaseUrl() + "|" + provider.getTimeoutMs()
+                + "|" + Integer.toHexString(apiKey.hashCode());
+        RestClient client = clients.computeIfAbsent(key, k -> {
+            JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+                    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+            factory.setReadTimeout(Duration.ofMillis(provider.getTimeoutMs()));
+            return RestClient.builder()
+                    .requestFactory(factory)
+                    .baseUrl(provider.getBaseUrl())
+                    .defaultHeader("Authorization", "Bearer " + apiKey)
+                    .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                    .build();
+        });
 
         Map<String, Object> response = client.post()
                 .uri("/v1/chat/completions")

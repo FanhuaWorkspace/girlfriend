@@ -35,6 +35,7 @@ public class HumanTyping {
     private final double jitter;
     private final long maxMs;
     private final boolean typingStatus;
+    private final long totalMaxMs;
     private final Random random = new Random();
 
     public HumanTyping(@Value("${app.humanize.enabled:true}") boolean enabled,
@@ -43,7 +44,8 @@ public class HumanTyping {
                        @Value("${app.humanize.punctuation-pause-ms:400}") long punctuationPauseMs,
                        @Value("${app.humanize.jitter:0.3}") double jitter,
                        @Value("${app.humanize.max-ms:20000}") long maxMs,
-                       @Value("${app.humanize.typing-status:true}") boolean typingStatus) {
+                       @Value("${app.humanize.typing-status:true}") boolean typingStatus,
+                       @Value("${app.humanize.total-max-ms:12000}") long totalMaxMs) {
         this.enabled = enabled;
         this.baseMs = baseMs;
         this.perCharMs = perCharMs;
@@ -51,6 +53,7 @@ public class HumanTyping {
         this.jitter = Math.max(0, Math.min(jitter, 0.9));
         this.maxMs = maxMs;
         this.typingStatus = typingStatus;
+        this.totalMaxMs = totalMaxMs;
     }
 
     /** 纯函数（不含抖动），便于单测。 */
@@ -72,10 +75,24 @@ public class HumanTyping {
         return count;
     }
 
-    /** 实际等待时长（含随机抖动）。 */
+    /** 整段回复的打字总预算（多条消息共享）。 */
+    public long totalBudgetMillis() {
+        return totalMaxMs;
+    }
+
     public long delayMillis(String reply) {
+        return delayMillis(reply, false);
+    }
+
+    /**
+     * 实际等待时长（含随机抖动）。first=true 时首条只等 60%，让开场更快。
+     */
+    public long delayMillis(String reply, boolean first) {
         int length = reply == null ? 0 : reply.length();
         long base = computeDelay(length, countPauses(reply), baseMs, perCharMs, punctuationPauseMs, maxMs);
+        if (first) {
+            base = (long) (base * 0.6);
+        }
         if (jitter <= 0) {
             return base;
         }
@@ -87,6 +104,15 @@ public class HumanTyping {
      * 先标记"正在输入"，再等待模拟时长。任何失败都不影响正常发送。
      */
     public void simulate(MessagingGateway gateway, InboundMessage message, String reply) {
+        simulate(gateway, message, reply, false, Long.MAX_VALUE);
+    }
+
+    /**
+     * @param first             是否第一条（首条更快）
+     * @param remainingBudgetMs 整段回复剩余的等待预算，超出部分不再等待
+     */
+    public void simulate(MessagingGateway gateway, InboundMessage message, String reply,
+                         boolean first, long remainingBudgetMs) {
         if (!enabled) {
             return;
         }
@@ -97,7 +123,7 @@ public class HumanTyping {
                 log.debug("typing status failed: {}", ex.getMessage());
             }
         }
-        long delay = delayMillis(reply);
+        long delay = Math.min(delayMillis(reply, first), Math.max(0, remainingBudgetMs));
         if (delay <= 0) {
             return;
         }
@@ -108,3 +134,5 @@ public class HumanTyping {
         }
     }
 }
+
+
