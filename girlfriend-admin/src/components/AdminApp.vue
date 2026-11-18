@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 const API = '/gf/api/v1';
+const assetBase = (import.meta.env && import.meta.env.BASE_URL) || '/gf/admin/';
 const token = ref(localStorage.getItem('gf_token') || '');
 const username = ref(localStorage.getItem('gf_user') || '');
 const view = ref((location.hash || '#/overview').replace('#/', ''));
@@ -484,6 +485,7 @@ watch(view, (v) => {
 
 <template>
   <div class="shell">
+    <div class="wallpaper" :style="{ backgroundImage: 'url(' + assetBase + 'wallpaper.jpg)' }" aria-hidden="true"></div>
     <aside v-if="token" class="side">
       <div class="brand"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2s6.2 6.6 6.2 10.6a6.2 6.2 0 0 1-12.4 0C5.8 9.8 12 3.2 12 3.2z"/><path d="M9.6 13.6a2.6 2.6 0 0 0 2.6 2.6"/></svg></span><span class="brand-text">Project Girlfriend<span class="brand-sub">FURINA · 记忆控制台</span></span></div>
       <div class="ornament"><span class="orn-line"></span><span class="orn-gem">✦</span><span class="orn-line"></span></div>
@@ -1286,6 +1288,23 @@ body::after {
 /* 水波在剪影下面，收窄一点避免压住人像 */
 .waves { height: 58px; margin-top: 0; }
 @media (max-width: 900px) { .silhouette { display: none; } }
+
+/* ═══════════════ 壁纸背景 ═══════════════ */
+.wallpaper {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-size: cover;
+  background-position: center 32%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+.wallpaper::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 10, 20, .58) 0%, rgba(5, 10, 20, .80) 55%, rgba(5, 10, 20, .93) 100%),
+    linear-gradient(90deg, rgba(5, 10, 20, .72) 0%, rgba(5, 10, 20, .22) 45%, rgba(5, 10, 20, .35) 100%);
+}
+.shell { position: relative; z-index: 1; background: transparent; }
+.side { background: linear-gradient(180deg, rgba(6, 12, 22, .92) 0%, rgba(10, 21, 38, .96) 100%); backdrop-filter: blur(2px); }
 </style>
 
 

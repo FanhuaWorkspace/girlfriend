@@ -53,3 +53,5 @@ girlfriend-server/src/main/resources/static/admin/
 pytest-cache-files-*/
 __pycache__/
 
+# 原始 8K 壁纸（仅本机保留；构建使用 girlfriend-admin/public/wallpaper.jpg）
+/二次元-*.jpg
