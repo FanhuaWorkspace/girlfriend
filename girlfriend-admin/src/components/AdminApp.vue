@@ -503,36 +503,7 @@ watch(view, (v) => {
           <span>{{ label }}</span>
         </button>
       </nav>
-      <div class="silhouette" aria-hidden="true">
-        <svg viewBox="0 0 200 420" preserveAspectRatio="xMidYMax meet">
-          <defs>
-            <linearGradient id="furinaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#5fd3e8" stop-opacity=".85" />
-              <stop offset="60%" stop-color="#4a8dff" stop-opacity=".55" />
-              <stop offset="100%" stop-color="#f2c879" stop-opacity=".35" />
-            </linearGradient>
-          </defs>
-          <g fill="url(#furinaGrad)">
-            <path d="M62 30h76v42c0 8-17 14-38 14s-38-6-38-14z" />
-            <ellipse cx="100" cy="78" rx="56" ry="11" />
-            <path d="M70 70c8 4 50 4 60 0l-4 12c-12 4-40 4-52 0z" />
-            <ellipse cx="100" cy="108" rx="30" ry="32" />
-            <path d="M70 100c-14 26-16 58-8 84 6-30 12-52 22-64zM130 100c14 26 16 58 8 84-6-30-12-52-22-64z" />
-            <rect x="92" y="134" width="16" height="14" rx="4" />
-            <path d="M100 146c-30 4-52 22-60 54l-12 108h26l10-86 6 86h60l6-86 10 86h26L160 200c-8-32-30-50-60-54z" />
-            <rect x="76" y="300" width="16" height="86" rx="6" />
-            <rect x="108" y="300" width="16" height="86" rx="6" />
-            <ellipse cx="82" cy="392" rx="16" ry="7" />
-            <ellipse cx="118" cy="392" rx="16" ry="7" />
-            <path d="M100 152l-14 40 14 26 14-26z" opacity=".55" />
-          </g>
-          <g stroke="#f2c879" stroke-opacity=".35" stroke-width="1.4" fill="none">
-            <path d="M70 78c10 6 50 6 60 0" />
-            <path d="M100 218v52" />
-            <circle cx="100" cy="108" r="30" stroke-opacity=".18" />
-          </g>
-        </svg>
-      </div>      <div class="waves" aria-hidden="true">
+      <div class="waves" aria-hidden="true">
         <svg viewBox="0 0 240 60" preserveAspectRatio="none">
           <path class="wave wave-a" d="M0,32 C40,12 80,12 120,32 C160,52 200,52 240,32 L240,60 L0,60 Z" />
           <path class="wave wave-b" d="M0,40 C50,22 90,22 120,40 C150,58 200,50 240,40 L240,60 L0,60 Z" />
@@ -1268,26 +1239,8 @@ body::after {
   pointer-events: none;
 }
 
-/* 3) 芙宁娜剪影：贴侧栏底部，水金渐变，微微呼吸 */
-.silhouette {
-  position: relative;
-  height: 220px;
-  margin: auto auto -6px;
-  width: 150px;
-  opacity: .16;
-  pointer-events: none;
-  filter: drop-shadow(0 0 24px rgba(95, 211, 232, .28));
-  animation: silhouetteBreath 9s ease-in-out infinite;
-}
-.silhouette svg { width: 100%; height: 100%; display: block; }
-@keyframes silhouetteBreath {
-  0%, 100% { opacity: .12; }
-  50% { opacity: .22; }
-}
-
-/* 水波在剪影下面，收窄一点避免压住人像 */
+/* 水波放底部 */
 .waves { height: 58px; margin-top: 0; }
-@media (max-width: 900px) { .silhouette { display: none; } }
 
 /* ═══════════════ 壁纸背景 ═══════════════ */
 .wallpaper {
@@ -1300,11 +1253,14 @@ body::after {
 .wallpaper::after {
   content: ''; position: absolute; inset: 0;
   background:
-    linear-gradient(180deg, rgba(5, 10, 20, .58) 0%, rgba(5, 10, 20, .80) 55%, rgba(5, 10, 20, .93) 100%),
-    linear-gradient(90deg, rgba(5, 10, 20, .72) 0%, rgba(5, 10, 20, .22) 45%, rgba(5, 10, 20, .35) 100%);
+    linear-gradient(180deg, rgba(5, 10, 20, .06) 0%, rgba(5, 10, 20, .16) 55%, rgba(5, 10, 20, .38) 100%),
+    linear-gradient(90deg, rgba(5, 10, 20, .34) 0%, rgba(5, 10, 20, .02) 42%, rgba(5, 10, 20, .06) 100%);
 }
 .shell { position: relative; z-index: 1; background: transparent; }
-.side { background: linear-gradient(180deg, rgba(6, 12, 22, .92) 0%, rgba(10, 21, 38, .96) 100%); backdrop-filter: blur(2px); }
+.side {
+  background: linear-gradient(180deg, rgba(6, 12, 22, .70) 0%, rgba(10, 21, 38, .80) 100%);
+  backdrop-filter: blur(8px) saturate(1.15);
+}
 </style>
 
 
