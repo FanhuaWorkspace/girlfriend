@@ -33,6 +33,8 @@ const memTimeline = ref(null);
 const deadEvents = ref([]);
 const configs = ref(null);
 const limitDraft = ref('');
+const quietStart = ref('23:00');
+const quietEnd = ref('08:00');
 
 const newTask = reactive({
   type: 'DAILY',
@@ -134,6 +136,8 @@ async function loadView() {
       globalPaused.value = await api('/tasks/global-paused');
       configs.value = await api('/system/config');
       limitDraft.value = configs.value?.['proactive.daily_limit'] ?? '';
+      quietStart.value = configs.value?.['proactive.quiet_start'] ?? '23:00';
+      quietEnd.value = configs.value?.['proactive.quiet_end'] ?? '08:00';
     } else if (view.value === 'audit') {
       audit.value = await api('/audit');
     }
@@ -400,6 +404,21 @@ async function changePassword() {
   }
 }
 
+async function saveQuietHours() {
+  try {
+    configs.value = await api('/system/config', {
+      method: 'PUT',
+      body: JSON.stringify({ key: 'proactive.quiet_start', value: quietStart.value }),
+    });
+    configs.value = await api('/system/config', {
+      method: 'PUT',
+      body: JSON.stringify({ key: 'proactive.quiet_end', value: quietEnd.value }),
+    });
+    flash(`静默时段已改为 ${quietStart.value}–${quietEnd.value}`);
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 async function saveLimit() {
   try {
     configs.value = await api('/system/config', {
@@ -706,7 +725,13 @@ watch(view, (v) => {
               <span class="sub">每日上限</span>
               <input v-model="limitDraft" class="limit-input" inputmode="numeric" />
               <button class="mini" @click="saveLimit">保存上限</button>
-              <span class="sub">静默时段 {{ configs?.['proactive.quiet_start'] }}–{{ configs?.['proactive.quiet_end'] }}</span>
+            </div>
+            <div class="grid" style="margin-top: 8px;">
+              <label>静默开始（休眠）<input v-model="quietStart" type="time" /></label>
+              <label>静默结束（醒来）<input v-model="quietEnd" type="time" /></label>
+              <div style="display: flex; align-items: flex-end;">
+                <button class="mini" @click="saveQuietHours">保存静默时段</button>
+              </div>
             </div>
           </div>
 
@@ -919,6 +944,7 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
   .split { grid-template-columns: 1fr; }
 }
 </style>
+
 
 
 
