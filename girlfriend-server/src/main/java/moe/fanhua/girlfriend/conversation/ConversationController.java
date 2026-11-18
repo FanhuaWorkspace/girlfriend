@@ -38,15 +38,23 @@ public class ConversationController {
     }
 
     /**
-     * 一键清空上下文：归档当前进行中的会话，下一条消息开新会话。
+     * 一键清空上下文：归档**所有**进行中的会话（含机器人自己的历史会话），下一条消息开新会话。
      * 只影响会话上下文，不删除聊天记录，也不清除长期记忆。
      */
     @org.springframework.web.bind.annotation.PostMapping("/reset")
     public ApiResponse<java.util.Map<String, Object>> reset() {
-        Long userId = primaryUserResolver.resolve()
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "还没有用户"));
-        int archived = conversationService.archiveAllActive(userId);
+        int archived = conversationService.archiveAllActiveEverywhere();
         return ApiResponse.ok(java.util.Map.of("archived", archived));
+    }
+
+    /** 归档单条会话。 */
+    @org.springframework.web.bind.annotation.PostMapping("/{publicId}/archive")
+    public ApiResponse<java.util.Map<String, Object>> archive(@PathVariable String publicId) {
+        boolean archived = conversationService.archiveByPublicId(publicId);
+        if (!archived) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "会话不存在");
+        }
+        return ApiResponse.ok(java.util.Map.of("archived", true));
     }
 
     public record ConversationView(String publicId, Long userId, String status,

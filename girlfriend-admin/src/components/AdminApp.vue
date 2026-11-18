@@ -204,6 +204,20 @@ async function retryDeadEvents() {
     error.value = e.message;
   }
 }
+async function archiveConversation(publicId) {
+  if (!confirm('归档这个会话？归档后它不再出现在列表里，模型也看不到它的内容。')) return;
+  try {
+    await api(`/conversations/${publicId}/archive`, { method: 'POST', body: '{}' });
+    flash('已归档');
+    if (activeConversation.value === publicId) {
+      activeConversation.value = '';
+      messages.value = [];
+    }
+    await loadView();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 async function purgeAllMemories() {
   const typed = prompt('这会删除全部长期记忆且不可恢复。\n请输入「清空所有记忆」确认：');
   if (typed !== '清空所有记忆') {
@@ -545,7 +559,10 @@ watch(view, (v) => {
           <div class="split">
             <ul class="list">
               <li v-for="c in conversations" :key="c.publicId" :class="{ active: c.publicId === activeConversation }" @click="loadMessages(c.publicId)">
-                <div>会话 {{ c.publicId.slice(0, 8) }}</div>
+                <div class="row between" style="margin: 0;">
+                  <span>会话 {{ c.publicId.slice(0, 8) }}</span>
+                  <button class="mini ghost" @click.stop="archiveConversation(c.publicId)">归档</button>
+                </div>
                 <div class="sub">{{ c.messageCount }} 条 · {{ c.lastMessageAt }}</div>
               </li>
             </ul>
@@ -902,6 +919,7 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
   .split { grid-template-columns: 1fr; }
 }
 </style>
+
 
 
 

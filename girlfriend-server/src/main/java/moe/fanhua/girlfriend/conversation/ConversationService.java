@@ -145,6 +145,29 @@ public class ConversationService {
         return active.size();
     }
 
+    /** 归档**所有**进行中的会话（管理端全局清空，含历史遗留的机器人自聊会话）。 */
+    @org.springframework.transaction.annotation.Transactional
+    public int archiveAllActiveEverywhere() {
+        List<ConversationEntity> active = conversationRepository.findByStatusOrderByLastMessageAtDesc("ACTIVE");
+        for (ConversationEntity c : active) {
+            c.archive();
+            conversationRepository.save(c);
+        }
+        return active.size();
+    }
+
+    /** 归档指定会话（管理端逐条归档）。 */
+    @org.springframework.transaction.annotation.Transactional
+    public boolean archiveByPublicId(String publicId) {
+        return conversationRepository.findByPublicId(publicId)
+                .map(c -> {
+                    c.archive();
+                    conversationRepository.save(c);
+                    return true;
+                })
+                .orElse(false);
+    }
+
     public ReplyResult handle(InboundMessage message) {        if (message.text() == null || message.text().isBlank()) {
             return new ReplyResult(null, "", false, false, 0, null);
         }
@@ -345,6 +368,7 @@ public class ConversationService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 26);
     }
 }
+
 
 
 
