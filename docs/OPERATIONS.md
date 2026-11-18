@@ -257,3 +257,25 @@ Qdrant 数据不单独备份——它可以从 MySQL 重建（见 7.5），这�
 - Mem0 的历史库是 SQLite（`/data/mem0/history.db`，约 12 KB），位于受管卷内，随备份保留。
 - 抽取是异步的（约 3–5 秒），不影响回复延迟。
 - 记忆相关消息会多一次"规划"模型调用（约 +2.8 秒）。
+
+## 8. 主机调优记录（2026-11-18）
+
+| 项 | 调整 | 效果 |
+|---|---|---|
+| Docker 构建缓存 | `docker builder prune` | 磁盘可用 **5.4 GB → 9.0 GB**（84% → 73%） |
+| MySQL | 关闭 `performance_schema`、`max_connections` 50→30、`skip-name-resolve` | 容器内存 **275 MB → 229 MB** |
+| Swap 倾向 | `vm.swappiness=30`（`/etc/sysctl.d/99-girlfriend.conf`） | swap 占用 **751 MB → 636 MB** |
+| journald | `SystemMaxUse=200M`、保留 14 天 | 日志上限可控（当前 7 MB） |
+| JVM | `-XX:MaxRAMPercentage=30 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k` | 内存无明显变化（见下） |
+| 每周维护 | `girlfriend-maintenance.timer`（周日 04:00） | 自动清悬空镜像/构建缓存、压日志 |
+
+### 关于 JVM 参数的实话
+
+试了 70% / 45% / 30% 三档堆上限，容器内存分别是 282 / 276 / 274 MB——**差别在噪声范围内**。RSS 主要由元空间、线程栈和已触达的堆页决定，不是 `MaxRAMPercentage` 单独控制。保留 `UseSerialGC`（2 vCPU 小堆更省 GC 线程）与 `-Xss512k`（线程栈减半），其余参数意义不大。
+
+### 维护命令
+
+```bash
+sudo systemctl start girlfriend-maintenance.service   # 手动跑一次
+systemctl list-timers girlfriend-*                    # 查看两个定时器
+```

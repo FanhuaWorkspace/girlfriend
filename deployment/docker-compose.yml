@@ -7,7 +7,10 @@ services:
     restart: unless-stopped
     command:
       - --innodb-buffer-pool-size=256M
-      - --max-connections=50
+      - --max-connections=30
+      # performance_schema 常开会多吃 100-200MB，小机器上关掉
+      - --performance-schema=OFF
+      - --skip-name-resolve
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
       - --default-time-zone=+00:00
@@ -77,6 +80,8 @@ services:
       APP_HUMANIZE_JITTER: ${APP_HUMANIZE_JITTER:-0.3}
       APP_HUMANIZE_MAX_MS: ${APP_HUMANIZE_MAX_MS:-8000}
       APP_HUMANIZE_TYPING: ${APP_HUMANIZE_TYPING:-true}
+      # 容器 768MB 上限：堆占 70%，SerialGC 在小堆下更省
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=30 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k"
       TZ: UTC
     ports:
       - "127.0.0.1:60001:60001"
