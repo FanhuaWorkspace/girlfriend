@@ -61,6 +61,17 @@ const navItems = [
 
 const titles = Object.fromEntries(navItems);
 
+const icons = {
+  overview: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
+  persona: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  conversations: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  memories: 'M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+  models: 'M4 4h16v16H4zM9 9h6v6H9z',
+  tasks: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+  audit: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8',
+  account: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+};
+
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (token.value) headers.Authorization = `Bearer ${token.value}`;
@@ -474,7 +485,7 @@ watch(view, (v) => {
 <template>
   <div class="shell">
     <aside v-if="token" class="side">
-      <div class="brand"><span class="dot"></span>Project Girlfriend</div>
+      <div class="brand"><span class="logo-mark">G</span><span class="brand-text">Project Girlfriend</span></div>
       <nav>
         <button
           v-for="[key, label] in navItems"
@@ -482,7 +493,11 @@ watch(view, (v) => {
           :class="{ active: view === key }"
           @click="view = key"
         >
-          {{ label }}
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path :d="icons[key]" />
+          </svg>
+          <span>{{ label }}</span>
         </button>
       </nav>
       <div class="who">
@@ -965,3 +980,214 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
 
 
 
+
+
+<style>
+/* ─────────────────────────────────────────────────────────────
+   现代版界面（覆盖层）：深色侧栏 + 渐变强调色 + 卡片化
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --border: #e6e9f0;
+  --text: #111827;
+  --muted: #6b7280;
+  --accent: #6366f1;
+  --accent-2: #8b5cf6;
+  --accent-soft: #eef0ff;
+  --danger: #ef4444;
+  --ok: #10b981;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow-md: 0 8px 24px rgba(16, 24, 40, .07);
+}
+
+body {
+  background:
+    radial-gradient(900px 420px at 100% -10%, #eef0ff 0%, transparent 60%),
+    radial-gradient(700px 380px at -10% 110%, #f0f7ff 0%, transparent 55%),
+    var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 侧栏 */
+.side {
+  width: 236px;
+  padding: 20px 14px;
+  gap: 22px;
+  background: linear-gradient(180deg, #0b1020 0%, #111a2e 100%);
+  border-right: 1px solid rgba(255, 255, 255, .06);
+  box-shadow: 4px 0 30px rgba(10, 16, 30, .16);
+}
+.brand { gap: 10px; font-size: 14px; font-weight: 650; letter-spacing: -.2px; }
+.logo-mark {
+  width: 32px; height: 32px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff; font-weight: 800; font-size: 15px;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, .45);
+}
+.brand-text { color: #fff; }
+
+.side nav { gap: 4px; }
+.side nav button {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  color: #a9b2c7; font-size: 13.5px; font-weight: 500;
+  transition: background .16s ease, color .16s ease, transform .16s ease;
+}
+.nav-icon { width: 18px; height: 18px; flex: 0 0 auto; opacity: .85; }
+.side nav button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.side nav button.active {
+  background: linear-gradient(90deg, rgba(99, 102, 241, .95), rgba(139, 92, 246, .8));
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, .35);
+}
+.side nav button.active::before { display: none; }
+.side nav button.active .nav-icon { opacity: 1; }
+
+.who { border-top: 1px solid rgba(255, 255, 255, .08); padding-top: 14px; }
+.who-name { color: #8b94a7; font-size: 12px; }
+.logout {
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .04);
+  color: #fff; border-radius: 999px; padding: 5px 12px; font-size: 12px;
+}
+.logout:hover { background: rgba(255, 255, 255, .12); }
+
+/* 顶栏与内容 */
+.main { padding: 0 32px 48px; max-width: 1180px; }
+.topbar {
+  padding: 22px 0 16px;
+  background: linear-gradient(var(--bg) 72%, rgba(246, 247, 251, 0));
+  border-bottom: 0;
+}
+.topbar h1 { font-size: 22px; font-weight: 680; letter-spacing: -.4px; }
+.sub { color: var(--muted); font-size: 12px; }
+
+/* 卡片 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); border-color: #dfe4ec; }
+.k { font-size: 12px; color: var(--muted); letter-spacing: .1px; }
+.v { font-size: 26px; font-weight: 700; letter-spacing: -.6px; margin-top: 6px; }
+.v.up { color: var(--ok); } .v.down { color: var(--danger); }
+.cards { gap: 14px; }
+
+/* 按钮 */
+button {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 8px 14px;
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--text);
+  transition: background .15s ease, border-color .15s ease, transform .08s ease, box-shadow .15s ease;
+}
+button:hover { background: #f8fafc; border-color: #cfd6e2; }
+button:active { transform: translateY(1px); }
+button.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent; color: #fff;
+  box-shadow: 0 8px 20px rgba(99, 102, 241, .28);
+}
+button.primary:hover { box-shadow: 0 10px 26px rgba(99, 102, 241, .36); }
+button.ghost { background: transparent; }
+button.mini { padding: 5px 10px; font-size: 12.5px; border-radius: 9px; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* 表单 */
+label { font-size: 12.5px; color: var(--muted); font-weight: 550; }
+input, textarea, select {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 9px 12px;
+  font-size: 13.5px;
+  background: var(--surface);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+input:hover, textarea:hover, select:hover { border-color: #cfd6e2; }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, .16);
+}
+input::placeholder, textarea::placeholder { color: #9aa3b2; }
+
+/* 标签与提示 */
+.tag {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: #4f46e5;
+}
+.tag.warn { background: #fff4e5; color: #b45309; }
+.hint { color: var(--muted); font-size: 12.5px; }
+.banner { border-radius: 12px; padding: 10px 14px; font-size: 13px; }
+.banner.err { background: #fff1f1; border-color: #ffd7d7; color: #b42318; }
+.banner.ok { background: #ecfdf5; border-color: #c6f0d9; color: #047857; }
+
+/* 列表与表格 */
+.list li {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 12px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.list li:hover { border-color: #cfd6e2; }
+.list li.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, .14);
+}
+.msg { border-radius: 14px; border: 1px solid var(--border); padding: 12px 14px; }
+.msg.user { border-left: 3px solid var(--accent); }
+.msg.assistant { border-left: 3px solid var(--accent-2); }
+.role { text-transform: uppercase; letter-spacing: .8px; font-size: 10.5px; font-weight: 700; }
+
+table { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+th { background: #f8fafc; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+td, th { padding: 11px 12px; }
+tbody tr:hover { background: #fafbff; }
+
+/* 登录 */
+.login {
+  max-width: 360px;
+  border-radius: 22px;
+  padding: 34px 30px;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px rgba(16, 24, 40, .10);
+  border-top: 3px solid transparent;
+  background-image: linear-gradient(var(--surface), var(--surface)),
+    linear-gradient(135deg, var(--accent), var(--accent-2));
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+.login .logo {
+  width: 52px; height: 52px; border-radius: 16px; font-size: 22px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 12px 28px rgba(99, 102, 241, .40);
+}
+.login h1 { font-size: 20px; letter-spacing: -.3px; }
+
+/* 响应式 */
+@media (max-width: 900px) {
+  .side { width: 100%; flex-direction: row; align-items: center; padding: 10px 12px; gap: 8px; }
+  .brand { display: none; }
+  .side nav { flex-direction: row; gap: 4px; overflow-x: auto; }
+  .side nav button span { display: none; }
+  .side nav button { padding: 8px 10px; }
+  .who { margin-left: auto; border: 0; padding: 0; }
+  .main { padding: 0 16px 32px; }
+  .topbar { padding: 16px 0 12px; }
+}
+</style>
