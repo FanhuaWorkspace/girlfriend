@@ -62,6 +62,8 @@ python -m app.reindex -> {'ok': 1, 'failed': 0, 'points': 1}
 
 宿主：3.8 GB 总量，可用 1.8 GB；Mailu 全部 healthy；`services.fanhua.moe`、`fanhua.moe` 均 200。
 
+> 观察窗口：约 **40 分钟**（非 24 小时）。24 小时观察需要持续运行，已在下一阶段计划中保留。
+
 ---
 
 ## 3. 三个必须记录的发现
@@ -130,3 +132,4 @@ python -m app.reindex -> {'ok': 1, 'failed': 0, 'points': 1}
 P3 完成：memory-service + Qdrant 已部署并跑通完整链路（写入→同步→语义检索→删除同步），资源占用远低于预算（新增约 160–215 MB）。
 
 **Mem0 存在明确阻塞（需要 embedding 适配器），P4 第一件事就是解决它。**
+
