@@ -24,11 +24,29 @@ public class ConversationController {
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final ConversationService conversationService;
+    private final PrimaryUserResolver primaryUserResolver;
 
     public ConversationController(ConversationRepository conversationRepository,
-                                  MessageRepository messageRepository) {
+                                  MessageRepository messageRepository,
+                                  ConversationService conversationService,
+                                  PrimaryUserResolver primaryUserResolver) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.conversationService = conversationService;
+        this.primaryUserResolver = primaryUserResolver;
+    }
+
+    /**
+     * 一键清空上下文：归档当前进行中的会话，下一条消息开新会话。
+     * 只影响会话上下文，不删除聊天记录，也不清除长期记忆。
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/reset")
+    public ApiResponse<java.util.Map<String, Object>> reset() {
+        Long userId = primaryUserResolver.resolve()
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "还没有用户"));
+        int archived = conversationService.archiveAllActive(userId);
+        return ApiResponse.ok(java.util.Map.of("archived", archived));
     }
 
     public record ConversationView(String publicId, Long userId, String status,

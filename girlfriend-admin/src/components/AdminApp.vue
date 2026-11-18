@@ -204,6 +204,18 @@ async function retryDeadEvents() {
     error.value = e.message;
   }
 }
+async function resetContext() {
+  if (!confirm('清空上下文？当前会话会归档，下一条消息开始新会话（聊天记录与长期记忆都会保留）。')) return;
+  try {
+    const res = await api('/conversations/reset', { method: 'POST', body: '{}' });
+    flash(`已归档 ${res.archived} 个会话，下一条消息开始新上下文`);
+    activeConversation.value = '';
+    messages.value = [];
+    await loadView();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 async function approveCandidate(id) {
   try {
     await api(`/memories/candidates/${id}/approve`, { method: 'POST', body: '{}' });
@@ -509,6 +521,10 @@ watch(view, (v) => {
         </section>
 
         <section v-else-if="view === 'conversations'">
+          <div class="row between" style="margin-bottom: 12px;">
+            <span class="sub">聊天记录只读；「清空上下文」会让下一条消息从空白开始。</span>
+            <button class="ghost" @click="resetContext">清空上下文</button>
+          </div>
           <div class="split">
             <ul class="list">
               <li v-for="c in conversations" :key="c.publicId" :class="{ active: c.publicId === activeConversation }" @click="loadMessages(c.publicId)">
@@ -868,4 +884,5 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
   .split { grid-template-columns: 1fr; }
 }
 </style>
+
 

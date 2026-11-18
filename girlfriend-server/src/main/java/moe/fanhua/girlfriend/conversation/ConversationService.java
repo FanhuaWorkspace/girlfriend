@@ -116,7 +116,8 @@ public class ConversationService {
         });
     }
 
-    /** 归档当前会话，下一条消息会开启新会话（调试/测试用，验证记忆隔离）。 */    @org.springframework.transaction.annotation.Transactional
+    /** 归档当前会话，下一条消息会开启新会话（调试/测试用，验证记忆隔离）。 */
+    @org.springframework.transaction.annotation.Transactional
     public boolean archiveActive(String channel, String senderId) {
         return userRepository.findByChannelAndExternalId(channel, senderId)
                 .flatMap(u -> conversationRepository
@@ -127,6 +128,21 @@ public class ConversationService {
                     return true;
                 })
                 .orElse(false);
+    }
+
+    /**
+     * 管理端「清空上下文」：归档该用户所有进行中的会话。
+     * 下一条消息会创建新会话，模型不再看到之前的聊天与摘要（长期记忆不受影响）。
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public int archiveAllActive(Long userId) {
+        List<ConversationEntity> active = conversationRepository
+                .findByUserIdAndStatusOrderByLastMessageAtDesc(userId, "ACTIVE");
+        for (ConversationEntity c : active) {
+            c.archive();
+            conversationRepository.save(c);
+        }
+        return active.size();
     }
 
     public ReplyResult handle(InboundMessage message) {        if (message.text() == null || message.text().isBlank()) {
