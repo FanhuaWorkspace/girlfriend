@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 
 const API = '/gf/api/v1';
 function wallpaperUrl() {
@@ -477,8 +477,168 @@ async function createProvider() {  try {
 
 const healthy = computed(() => health.value?.status === 'UP');
 
+/* ── 泡泡物理引擎（自写：浮力 + 水阻 + 圆碰撞 + 指针排斥） ── */
+const canvasRef = ref(null);
+let bubbleRaf = 0;
+let bubbleCleanup = null;
+
+function startBubbles() {
+  const canvas = canvasRef.value;
+  if (!canvas || typeof window === 'undefined') return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let w = 0;
+  let h = 0;
+
+  const pointer = { x: -1e4, y: -1e4, on: false };
+  const bubbles = [];
+  const COUNT = 24;
+
+  const resize = () => {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+
+  const spawn = (initial) => {
+    const r = 3 + Math.random() * 10;
+    return {
+      r,
+      m: r * r,
+      x: Math.random() * w,
+      y: initial ? Math.random() * h : h + r + Math.random() * 40,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -(12 + Math.random() * 26),
+    };
+  };
+  for (let i = 0; i < COUNT; i++) bubbles.push(spawn(true));
+
+  const onMove = (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = true; };
+  const onLeave = () => { pointer.on = false; };
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerleave', onLeave);
+  window.addEventListener('resize', resize);
+
+  let last = performance.now();
+  let paused = false;
+  const onVis = () => { paused = document.hidden; last = performance.now(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  const integrate = (dt) => {
+    for (const b of bubbles) {
+      // 浮力：体积越大上升越快
+      b.vy -= (46 + 26000 / b.m) * dt;
+      // 水阻
+      b.vx *= 1 - 1.1 * dt;
+      b.vy *= 1 - 1.1 * dt;
+      // 横向湍流
+      b.vx += (Math.random() - 0.5) * 26 * dt;
+      // 指针排斥
+      if (pointer.on) {
+        const dx = b.x - pointer.x;
+        const dy = b.y - pointer.y;
+        const d2 = dx * dx + dy * dy;
+        const R = 120;
+        if (d2 < R * R && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const f = ((1 - d / R) * 1400) / Math.max(b.m, 12);
+          b.vx += (dx / d) * f * dt;
+          b.vy += (dy / d) * f * dt;
+        }
+      }
+      b.vx = Math.max(-140, Math.min(140, b.vx));
+      b.vy = Math.max(-170, Math.min(60, b.vy));
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.6; }
+      if (b.x > w - b.r) { b.x = w - b.r; b.vx = -Math.abs(b.vx) * 0.6; }
+      if (b.y < -b.r * 2) Object.assign(b, spawn(false));
+    }
+  };
+
+  const collide = () => {
+    for (let i = 0; i < bubbles.length; i++) {
+      for (let j = i + 1; j < bubbles.length; j++) {
+        const a = bubbles[i];
+        const c = bubbles[j];
+        const dx = c.x - a.x;
+        const dy = c.y - a.y;
+        const d2 = dx * dx + dy * dy;
+        const minD = a.r + c.r;
+        if (d2 >= minD * minD || d2 === 0) continue;
+        const d = Math.sqrt(d2);
+        const nx = dx / d;
+        const ny = dy / d;
+        const overlap = minD - d;
+        const total = a.m + c.m;
+        a.x -= nx * overlap * (c.m / total);
+        a.y -= ny * overlap * (c.m / total);
+        c.x += nx * overlap * (a.m / total);
+        c.y += ny * overlap * (a.m / total);
+        const rvx = c.vx - a.vx;
+        const rvy = c.vy - a.vy;
+        const vn = rvx * nx + rvy * ny;
+        if (vn > 0) continue;
+        const imp = (-(1 + 0.72) * vn) / (1 / a.m + 1 / c.m);
+        a.vx -= (imp / a.m) * nx;
+        a.vy -= (imp / a.m) * ny;
+        c.vx += (imp / c.m) * nx;
+        c.vy += (imp / c.m) * ny;
+      }
+    }
+  };
+
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h);
+    for (const b of bubbles) {
+      const g = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.35, Math.max(b.r * 0.15, 0.6), b.x, b.y, b.r);
+      g.addColorStop(0, 'rgba(255,255,255,0.55)');
+      g.addColorStop(0.55, 'rgba(95,211,232,0.22)');
+      g.addColorStop(1, 'rgba(74,141,255,0.05)');
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(95,211,232,0.18)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+  };
+
+  const frame = (now) => {
+    bubbleRaf = requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    if (paused || dt <= 0) return;
+    integrate(dt);
+    collide();
+    draw();
+  };
+  bubbleRaf = requestAnimationFrame(frame);
+
+  bubbleCleanup = () => {
+    cancelAnimationFrame(bubbleRaf);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerleave', onLeave);
+    window.removeEventListener('resize', resize);
+    document.removeEventListener('visibilitychange', onVis);
+  };
+}
+
 onMounted(() => {
   if (token.value) loadView();
+  startBubbles();
+});
+
+onUnmounted(() => {
+  if (bubbleCleanup) bubbleCleanup();
 });
 
 watch(view, (v) => {
@@ -507,22 +667,13 @@ watch(view, (v) => {
           <span>{{ label }}</span>
         </button>
       </nav>
-      <div class="waves" aria-hidden="true">
-        <svg viewBox="0 0 240 60" preserveAspectRatio="none">
-          <path class="wave wave-a" d="M0,32 C40,12 80,12 120,32 C160,52 200,52 240,32 L240,60 L0,60 Z" />
-          <path class="wave wave-b" d="M0,40 C50,22 90,22 120,40 C150,58 200,50 240,40 L240,60 L0,60 Z" />
-        </svg>
-      </div>
       <div class="who">
         <div class="who-name">{{ username }}</div>
         <button class="logout" @click="logout()">退出</button>
       </div>
     </aside>
 
-    <div class="bubbles" aria-hidden="true">
-      <span v-for="i in 6" :key="'b' + i"
-            :style="{ left: ((i * 7) % 100) + '%', animationDelay: (i * 1.6) + 's', animationDuration: (14 + (i % 4) * 3) + 's' }" />
-    </div>
+    <canvas ref="canvasRef" class="bubble-canvas" aria-hidden="true"></canvas>
 
     <main class="main">
       <header v-if="token" class="topbar">
@@ -1118,27 +1269,6 @@ tbody tr:hover { background: rgba(95, 211, 232, .04); }
 .orn-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(242, 200, 121, .45), transparent); }
 .orn-gem { color: var(--gold); font-size: 10px; text-shadow: 0 0 10px rgba(242, 200, 121, .65); }
 
-/* 侧栏底部水波 */
-.waves { position: relative; height: 44px; margin-top: auto; overflow: hidden; opacity: .6; pointer-events: none; }
-.waves svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.wave-a { fill: rgba(95, 211, 232, .16); animation: waveShift 12s linear infinite; }
-.wave-b { fill: rgba(74, 141, 255, .13); animation: waveShift 18s linear infinite reverse; }
-@keyframes waveShift { from { transform: translateX(0); } to { transform: translateX(-240px); } }
-
-/* 背景气泡 */
-.bubbles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.bubbles span {
-  position: absolute; bottom: -70px; width: 9px; height: 9px; border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.55), rgba(95,211,232,.18) 62%, transparent 72%);
-  border: 1px solid rgba(95, 211, 232, .22);
-  animation-name: bubbleRise; animation-timing-function: linear; animation-iteration-count: infinite;
-}
-@keyframes bubbleRise {
-  0% { transform: translateY(0) scale(.75); opacity: 0; }
-  12% { opacity: .5; }
-  100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
-}
-
 /* 水滴加载 */
 .loading { display: flex; align-items: center; gap: 10px; }
 .drops { display: inline-flex; gap: 5px; }
@@ -1192,7 +1322,6 @@ body::after {
 }
 
 /* 侧栏水波加高，更像水面 */
-.waves { height: 78px; opacity: .55; }
 
 /* 品牌徽记：金环 + 呼吸光 */
 .logo-mark {
@@ -1221,7 +1350,6 @@ body::after {
 }
 
 /* 气泡更少更淡（数量已由模板控制） */
-.bubbles span { width: 7px; height: 7px; border-color: rgba(95, 211, 232, .16); }
 
 /* ═══════════════ 布局微调 + 剪影 ═══════════════ */
 
@@ -1244,7 +1372,6 @@ body::after {
 }
 
 /* 水波放底部 */
-.waves { height: 58px; margin-top: 0; }
 
 /* ═══════════════ 壁纸背景 ═══════════════ */
 .wallpaper {
@@ -1307,6 +1434,15 @@ body::after {
   background:
     linear-gradient(180deg, rgba(5, 10, 20, .04) 0%, rgba(5, 10, 20, .12) 60%, rgba(5, 10, 20, .34) 100%),
     linear-gradient(90deg, rgba(5, 10, 20, .30) 0%, rgba(5, 10, 20, 0) 40%, rgba(5, 10, 20, .05) 100%);
+}
+
+/* ═══ 全屏物理泡泡画布 ═══ */
+.bubble-canvas {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  z-index: -1;              /* 在壁纸之上、内容之下 */
+  pointer-events: none;
+  display: block;
 }
 </style>
 
