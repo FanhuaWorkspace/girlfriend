@@ -44,6 +44,25 @@ public class MemoryAdminController {
     public record PurgeRequest(String confirm) {
     }
 
+    public record EditRequest(String content, Integer expectedVersion, String reason) {
+    }
+
+    /** 编辑记忆内容：走版本 + 重新审核（乐观锁）。 */
+    @org.springframework.web.bind.annotation.PutMapping("/records/{publicId}")
+    public ApiResponse<Map> edit(@PathVariable String publicId,
+                                 @org.springframework.web.bind.annotation.RequestBody EditRequest request) {
+        if (request == null || request.content() == null || request.content().isBlank()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "内容不能为空");
+        }
+        if (request.expectedVersion() == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "缺少 expectedVersion");
+        }
+        String json = client().updateMemory(scope(), publicId, request.content(),
+                request.expectedVersion(), request.reason());
+        audit("MEMORY_EDIT", publicId);
+        return ApiResponse.ok(read(json));
+    }
+
     /**
      * 清空所有记忆（不可逆）。必须显式传 confirm=PURGE，避免误调用。
      */

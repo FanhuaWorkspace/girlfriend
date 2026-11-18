@@ -42,6 +42,10 @@ public interface MemoryRemoteClient {
 
     /** 管理端：清空该 scope 下所有记忆。 */
     String purgeAll(String scopeId, String confirm);
+
+    /** 管理端：更新记忆内容（乐观锁）。返回原始 JSON。 */
+    String updateMemory(String scopeId, String publicId, String content, int expectedVersion, String reason);
 }
+
 
 

@@ -1,5 +1,6 @@
 """Project Memory 服务（P3 骨架）：检索 / 读取 / 时间线 / 候选提交 / 审核 / 删除。"""
 import json
+import os
 import logging
 import uuid
 from contextlib import asynccontextmanager
@@ -24,6 +25,41 @@ def require_token(authorization: str | None = Header(default=None)) -> None:
         raise HTTPException(status_code=401, detail="未授权")
 
 
+def run_retention() -> dict:
+    """清理 30 天前软删的记录与旧的删除任务（FK 级联清理版本/证据/审核）。"""
+    days = int(os.environ.get("MEMORY_RETENTION_DAYS", "30"))
+    rows = db.query(
+        "SELECT id FROM memory_records WHERE deleted_at IS NOT NULL "
+        "AND deleted_at < UTC_TIMESTAMP(3) - INTERVAL %s DAY",
+        (days,),
+    )
+    for row in rows:
+        # 先删向量，避免留下孤儿点
+        try:
+            qdrant_store.delete(int(row["id"]))
+        except Exception as exc:
+            log.warning("retention vector delete failed id=%s error=%s", row["id"], exc)
+        db.execute("DELETE FROM memory_records WHERE id=%s", (row["id"],))
+    jobs = db.execute(
+        "DELETE FROM memory_deletion_jobs WHERE created_at < UTC_TIMESTAMP(3) - INTERVAL %s DAY",
+        (days,),
+    )
+    if rows or jobs:
+        log.info("retention cleanup records=%d jobs=%d", len(rows), jobs)
+    return {"records": len(rows), "jobs": jobs}
+
+
+async def retention_worker() -> None:
+    import asyncio
+
+    while True:
+        try:
+            run_retention()
+        except Exception as exc:
+            log.warning("retention failed: %s", exc)
+        await asyncio.sleep(6 * 3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
@@ -35,6 +71,8 @@ async def lifespan(app: FastAPI):
     import asyncio
 
     task = asyncio.create_task(outbox.worker()) if settings.outbox_enabled else None
+    retention = asyncio.create_task(retention_worker()
+                                  if os.environ.get("MEMORY_RETENTION_ENABLED", "true").lower() == "true" else asyncio.sleep(0))
     try:
         yield
     finally:
@@ -529,6 +567,9 @@ def mem0_delete(payload: Mem0DeleteRequest) -> dict:
     else:
         memory.delete_all(user_id=payload.user_id)
     return {"ok": True}
+
+
+
 
 
 

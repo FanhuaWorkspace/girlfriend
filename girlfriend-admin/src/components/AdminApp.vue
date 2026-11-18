@@ -208,6 +208,20 @@ async function retryDeadEvents() {
     error.value = e.message;
   }
 }
+async function editMemory(m) {
+  const next = prompt('编辑记忆内容（保存后版本 +1，并重新进入待审核）：', m.content);
+  if (next === null || !next.trim() || next === m.content) return;
+  try {
+    await api(`/memory/records/${m.public_id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content: next.trim(), expectedVersion: m.current_version, reason: 'admin edit' }),
+    });
+    flash('已保存，新版本进入待审核');
+    await loadMemoryAdmin();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 async function archiveConversation(publicId) {
   if (!confirm('归档这个会话？归档后它不再出现在列表里，模型也看不到它的内容。')) return;
   try {
@@ -622,6 +636,7 @@ watch(view, (v) => {
               </div>
               <div class="row">
                 <button class="mini ghost" @click="openTimeline(m.public_id)">时间线</button>
+                <button class="mini ghost" @click="editMemory(m)">编辑</button>
                 <button v-if="m.status === 'pending_review'" class="mini" @click="reviewMemory(m.public_id, 'approve')">通过</button>
                 <button v-if="m.status === 'pending_review'" class="mini ghost" @click="reviewMemory(m.public_id, 'reject')">拒绝</button>
               </div>
@@ -944,6 +959,7 @@ input::placeholder, textarea::placeholder { color: #a9b1bd; }
   .split { grid-template-columns: 1fr; }
 }
 </style>
+
 
 
 

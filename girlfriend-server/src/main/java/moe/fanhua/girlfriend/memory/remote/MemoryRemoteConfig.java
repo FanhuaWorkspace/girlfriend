@@ -18,6 +18,17 @@ public class MemoryRemoteConfig {
         return new HttpMemoryRemoteClient(properties);
     }
 
+    @Bean(destroyMethod = "shutdown")
+    @ConditionalOnProperty(prefix = "app.memory.remote", name = "enabled", havingValue = "true")
+    public java.util.concurrent.ExecutorService memoryExtractionExecutor() {
+        // 专用线程池：避免抽取任务占用公共 ForkJoinPool
+        return java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+            Thread t = new Thread(r, "memory-extract");
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
     @Bean
     @ConditionalOnProperty(prefix = "app.memory.remote", name = "enabled", havingValue = "true")
     public moe.fanhua.girlfriend.memory.tools.MemoryToolExecutor memoryToolExecutor(MemoryRemoteClient client) {
@@ -34,4 +45,5 @@ public class MemoryRemoteConfig {
         return new moe.fanhua.girlfriend.memory.tools.MemoryTools(providerRepository, cipher, executor, keywords);
     }
 }
+
 

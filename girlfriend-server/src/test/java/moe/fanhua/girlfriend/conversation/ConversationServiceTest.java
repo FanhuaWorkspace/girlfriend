@@ -88,10 +88,15 @@ class ConversationServiceTest {
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         when(toolsProvider.getIfAvailable()).thenReturn(null);
 
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<java.util.concurrent.ExecutorService> executorProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(executorProvider.getIfAvailable()).thenReturn(null);
+
         service = new ConversationService(userRepository, conversationRepository, messageRepository,
                 summaryRepository, personaService, emotionService, promptBuilder, llmGateway,
                 memoryRetriever, memoryService, remoteProvider,
-                new moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties(), toolsProvider,
+                new moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties(), toolsProvider, executorProvider,
                 summarizationService, tx);
         ReflectionTestUtils.setField(service, "recentLimit", 20);
         ReflectionTestUtils.setField(service, "maxContextChars", 6000);
@@ -174,4 +179,5 @@ class ConversationServiceTest {
         verifyNoInteractions(llmGateway);
     }
 }
+
 

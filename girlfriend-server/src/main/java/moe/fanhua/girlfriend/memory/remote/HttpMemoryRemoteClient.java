@@ -79,10 +79,17 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
                 if (detail.length() > 300) {
                     detail = detail.substring(0, 300);
                 }
+                if (response.statusCode() == 409) {
+                    // 乐观锁冲突：透传给调用方，由全局异常处理映射为 CONFLICT
+                    throw new moe.fanhua.girlfriend.common.exception.BusinessException(
+                            moe.fanhua.girlfriend.common.api.ErrorCode.CONFLICT, "记忆版本冲突：" + detail);
+                }
                 throw new IllegalStateException("memory-service " + path + " returned "
                         + response.statusCode() + " body=" + detail);
             }
             return response.body();
+        } catch (moe.fanhua.girlfriend.common.exception.BusinessException ex) {
+            throw ex;   // 冲突等业务异常必须透传
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("memory-service interrupted", ex);
@@ -154,6 +161,24 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
         return post("/v1/memories/purge", Map.of("confirm", confirm), props.getTimeoutMs() * 10, scopeId, null);
     }
 
+    @Override
+    public String updateMemory(String scopeId, String publicId, String content, int expectedVersion, String reason) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("content", content);
+        body.put("expected_version", expectedVersion);
+        body.put("change_reason", reason == null ? "" : reason);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(props.getBaseUrl() + "/v1/memories/" + publicId))
+                .timeout(Duration.ofMillis(props.getTimeoutMs() * 5))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + props.getToken())
+                .header("X-Scope-Id", scopeId == null ? "" : scopeId)
+                .header("X-Reviewer", "admin")
+                .PUT(HttpRequest.BodyPublishers.ofString(JsonCodec.write(body)))
+                .build();
+        return send(request, "/v1/memories/{id}");
+    }
+
     private String get(String path, String scopeId) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(props.getBaseUrl() + path))
@@ -169,9 +194,19 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
+                if (response.statusCode() == 409) {
+                    String detail = response.body() == null ? "" : response.body();
+                    if (detail.length() > 200) {
+                        detail = detail.substring(0, 200);
+                    }
+                    throw new moe.fanhua.girlfriend.common.exception.BusinessException(
+                            moe.fanhua.girlfriend.common.api.ErrorCode.CONFLICT, "记忆版本冲突：" + detail);
+                }
                 throw new IllegalStateException("memory-service " + label + " returned " + response.statusCode());
             }
             return response.body();
+        } catch (moe.fanhua.girlfriend.common.exception.BusinessException ex) {
+            throw ex;   // 冲突等业务异常必须透传
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("memory-service interrupted", ex);
@@ -189,6 +224,9 @@ public class HttpMemoryRemoteClient implements MemoryRemoteClient {
     public record Item(String publicId, String content, String category) {
     }
 }
+
+
+
 
 
 

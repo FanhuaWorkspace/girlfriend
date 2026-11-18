@@ -52,6 +52,7 @@ public class ConversationService {
     private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider;
     private final moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties;
     private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.tools.MemoryTools> toolsProvider;
+    private final org.springframework.beans.factory.ObjectProvider<java.util.concurrent.ExecutorService> extractionExecutorProvider;
     private final SummarizationService summarizationService;
     private final TransactionTemplate tx;
 
@@ -76,6 +77,7 @@ public class ConversationService {
                                org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient> remoteClientProvider,
                                moe.fanhua.girlfriend.memory.remote.MemoryRemoteProperties remoteProperties,
                                org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.memory.tools.MemoryTools> toolsProvider,
+                               org.springframework.beans.factory.ObjectProvider<java.util.concurrent.ExecutorService> extractionExecutorProvider,
                                SummarizationService summarizationService,
                                TransactionTemplate tx) {
         this.userRepository = userRepository;
@@ -91,6 +93,7 @@ public class ConversationService {
         this.remoteClientProvider = remoteClientProvider;
         this.remoteProperties = remoteProperties;
         this.toolsProvider = toolsProvider;
+        this.extractionExecutorProvider = extractionExecutorProvider;
         this.summarizationService = summarizationService;
         this.tx = tx;
     }
@@ -265,14 +268,13 @@ public class ConversationService {
             Long userId = conversation.getUserId();
             String conversationPublicId = conversation.getPublicId();
             String text = message.text();
-            java.util.concurrent.CompletableFuture.runAsync(() -> {
-                try {
-                    remoteClient.extract(scope, userId, conversationPublicId, null, text);
-                } catch (RuntimeException ex) {
-                    log.warn("remote memory extraction failed conversationId={} error={}",
-                            conversationPublicId, ex.getMessage());
-                }
-            });
+            Runnable extraction = () -> extractWithRetry(remoteClient, scope, userId, conversationPublicId, text);
+            java.util.concurrent.ExecutorService pool = extractionExecutorProvider.getIfAvailable();
+            if (pool != null) {
+                pool.submit(extraction);
+            } else {
+                java.util.concurrent.CompletableFuture.runAsync(extraction);
+            }
         } else {
             try {
                 memoryService.extractAndSave(conversation.getUserId(), conversation.getId(),
@@ -293,6 +295,22 @@ public class ConversationService {
 
         long latency = System.currentTimeMillis() - started;
         return new ReplyResult(conversation.getPublicId(), reply, degraded, false, latency, assistantMessageId);
+    }
+
+    /** 远程抽取失败重试一次；仍失败只记日志，不影响对话。 */
+    private void extractWithRetry(moe.fanhua.girlfriend.memory.remote.MemoryRemoteClient client, String scope,
+                                  Long userId, String conversationPublicId, String text) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                client.extract(scope, userId, conversationPublicId, null, text);
+                return;
+            } catch (RuntimeException ex) {
+                if (attempt == 2) {
+                    log.warn("remote memory extraction failed conversationId={} error={}",
+                            conversationPublicId, ex.getMessage());
+                }
+            }
+        }
     }
 
     /**
@@ -368,6 +386,7 @@ public class ConversationService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 26);
     }
 }
+
 
 
 
