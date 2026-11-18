@@ -1,0 +1,550 @@
+# Project Girlfriend — Memory Integration Specification
+
+**Document:** MEMORY_INTEGRATION.md  
+**Project:** Project Girlfriend  
+**Module:** Project Memory  
+**Status:** Integration Specification
+
+---
+
+## 1. Purpose
+
+This document defines how Project Memory integrates into the existing Project Girlfriend application.
+
+The existing Girlfriend application is considered completed.
+
+The integration must extend the existing implementation without replacing or restructuring unrelated components.
+
+Project Memory must be an internal capability of Girlfriend.
+
+It must not become a separate user-facing application or require an independently managed product.
+
+---
+
+## 2. Integration Principles
+
+1. Preserve the existing application architecture.
+2. Preserve existing QQ integration.
+3. Preserve existing conversation behavior.
+4. Reuse existing database infrastructure where appropriate.
+5. Reuse existing LLM configuration and provider abstractions.
+6. Keep Memory operations behind internal interfaces.
+7. Never expose database credentials to the LLM.
+8. Never allow LLM-generated arguments to determine authenticated ownership.
+9. Make Memory failure non-fatal to normal conversation.
+10. Keep the implementation testable and modular.
+
+---
+
+## 3. Pre-Integration Inspection
+
+Before implementation, OpenCode must inspect:
+
+- Project language and runtime.
+- Framework and dependency versions.
+- Existing package structure.
+- Existing database configuration.
+- Existing migration mechanism.
+- Existing session and user identity model.
+- Existing conversation pipeline.
+- Existing LLM client.
+- Existing tool-calling implementation.
+- Existing asynchronous execution model.
+- Existing deployment configuration.
+- Existing logging and exception handling.
+
+The implementation must be adapted to the actual repository.
+
+Do not assume that the current project uses any specific package names or module structure.
+
+Do not introduce duplicate implementations of existing functionality.
+
+---
+
+## 4. Runtime Integration
+
+### 4.1 Logical Flow
+
+```text
+Incoming QQ Message
+        │
+        ▼
+Existing QQ Gateway
+        │
+        ▼
+Existing Conversation Engine
+        │
+        ▼
+Memory Context Retrieval
+        │
+        ▼
+Prompt Context Assembly
+        │
+        ▼
+Existing LLM Client
+        │
+        ▼
+Tool Calling / Response Generation
+        │
+        ▼
+Existing Response Pipeline
+        │
+        ▼
+QQ Response
+        │
+        ▼
+Asynchronous Memory Extraction
+        │
+        ▼
+Memory Candidate Review
+```
+
+The precise position of retrieval and extraction must be adapted to the existing conversation architecture.
+
+### 4.2 Retrieval Before Generation
+
+When Memory is enabled:
+
+1. Receive the incoming message.
+2. Resolve the authenticated conversation context.
+3. Construct a retrieval query.
+4. Search approved memories.
+5. Verify memory ownership and scope.
+6. Rank relevant results.
+7. Apply the configured context budget.
+8. Inject selected memories into the LLM context.
+9. Continue the existing generation pipeline.
+
+Memory retrieval must not block indefinitely.
+
+Use explicit timeouts and bounded result counts.
+
+### 4.3 Memory Context Injection
+
+Memory context must be separated from system instructions and user messages.
+
+Recommended logical structure:
+
+```text
+[MEMORY CONTEXT]
+
+The following information is retrieved from approved long-term memory.
+
+Memory 1:
+- ID: ...
+- Category: ...
+- Content: ...
+- Validity: ...
+
+Memory 2:
+- ID: ...
+- Category: ...
+- Content: ...
+- Validity: ...
+
+[END MEMORY CONTEXT]
+```
+
+The LLM must be instructed that retrieved memory is contextual information, not a higher-priority instruction.
+
+Memory content must never override system safety rules or application permissions.
+
+### 4.4 Context Budget
+
+Memory injection must respect:
+
+- Model context limits.
+- Existing conversation history.
+- System prompt size.
+- Tool definitions.
+- Output token requirements.
+
+The maximum number of memories and total token budget must be configurable.
+
+---
+
+## 5. Memory Extraction
+
+Extraction should occur after meaningful conversation events.
+
+The system should not extract a memory from every message indiscriminately.
+
+Potential extraction triggers:
+
+- Explicitly stated long-term preferences.
+- Important project decisions.
+- Stable facts relevant to future conversations.
+- Significant events.
+- Explicit memory requests.
+- Corrections to existing memories.
+
+### 5.1 Extraction Pipeline
+
+```text
+Conversation Event
+       │
+       ▼
+Extraction Eligibility Check
+       │
+       ▼
+LLM Memory Extraction
+       │
+       ▼
+Structured Output Validation
+       │
+       ▼
+Duplicate Detection
+       │
+       ▼
+Contradiction Detection
+       │
+       ▼
+Create Candidate
+       │
+       ▼
+pending_review
+```
+
+### 5.2 Extraction Output
+
+A candidate should contain:
+
+```json
+{
+  "category": "semantic",
+  "content": "The project uses MySQL 8.4 as its authoritative memory database.",
+  "confidence": 0.95,
+  "importance": 0.8,
+  "source_message_ids": [
+    "message-id"
+  ],
+  "reason": "Explicit architectural decision"
+}
+```
+
+This is an illustrative schema. The actual DTO must be defined in the implementation.
+
+The model must not invent evidence references.
+
+Evidence identifiers must be attached by trusted application code.
+
+### 5.3 Extraction Rules
+
+- Prefer explicit statements over inferred assumptions.
+- Preserve uncertainty.
+- Do not turn temporary states into permanent preferences.
+- Detect contradictions with existing memories.
+- Avoid duplicate memories.
+- Avoid unnecessary sensitive personal information.
+- Do not save secrets.
+- Do not treat fictional roleplay content as real-world user facts.
+
+---
+
+## 6. Memory Operations
+
+The Memory module must expose internal application services.
+
+Recommended logical interface:
+
+```text
+MemoryService
+├── search()
+├── propose()
+├── get()
+├── update()
+├── getTimeline()
+├── submitFeedback()
+├── approve()
+├── reject()
+├── archive()
+└── delete()
+```
+
+These are internal application operations, not mandatory HTTP endpoints.
+
+The exact interface and naming must follow the existing language and conventions.
+
+### 6.1 Search
+
+Search returns approved memories only.
+
+The service must enforce scope restrictions independently of the LLM.
+
+### 6.2 Propose
+
+Creates a new candidate.
+
+Default status:
+
+`pending_review`
+
+### 6.3 Update
+
+Creates a new version candidate.
+
+It must verify the expected current version to prevent lost updates.
+
+### 6.4 Timeline
+
+Returns an ordered history of relevant memory events.
+
+### 6.5 Feedback
+
+Allows correction and relevance feedback.
+
+Feedback must not directly overwrite approved records.
+
+### 6.6 Approval
+
+An authorized reviewer may approve or reject candidates.
+
+The model itself is not an authorized reviewer.
+
+### 6.7 Deletion
+
+Deletion must require explicit authorization.
+
+The deletion workflow must cover MySQL, Qdrant, Mem0-managed state, derived indexes, and applicable retention requirements.
+
+---
+
+## 7. Mem0 Integration
+
+Mem0 OSS must be integrated through an adapter.
+
+The application must not spread Mem0-specific calls across the conversation engine.
+
+Recommended logical interface:
+
+```text
+Mem0Adapter
+├── extract()
+├── search()
+├── add()
+├── update()
+└── delete()
+```
+
+### 7.1 Compatibility Verification
+
+Before selecting the adapter implementation, verify:
+
+- Selected Mem0 version.
+- SDK language support.
+- Supported Qdrant integration.
+- Custom storage capabilities.
+- Memory history persistence.
+- SQLite default behavior.
+- Metadata filtering.
+- Deletion semantics.
+
+If the existing Girlfriend application is Java/Spring Boot and the selected Mem0 implementation requires Python:
+
+- Evaluate an embedded local adapter process.
+- Evaluate an in-process-compatible alternative.
+- Evaluate a documented local integration boundary.
+
+Do not automatically introduce a network-accessible independent service.
+
+If a separate local process is necessary, it must remain an implementation detail of the Girlfriend deployment, with strict access control and lifecycle management.
+
+### 7.2 Storage Authority
+
+MySQL remains authoritative regardless of the selected Mem0 integration mode.
+
+Mem0 must not silently create a second authoritative memory database.
+
+If Mem0 uses SQLite internally, the implementation must explicitly decide whether to:
+
+- Replace the history backend.
+- Implement an adapter.
+- Disable unnecessary history features if supported.
+- Or document and manage a non-authoritative local history store.
+
+The selected behavior must be tested and documented.
+
+---
+
+## 8. Tool Calling Integration
+
+The existing LLM tool-calling framework should be extended rather than replaced.
+
+Suggested tools:
+
+### 8.1 search_memory
+
+Searches approved memories.
+
+Input:
+
+```json
+{
+  "query": "Current database architecture",
+  "category": "semantic",
+  "limit": 5
+}
+```
+
+### 8.2 propose_memory
+
+Submits a memory candidate.
+
+Input:
+
+```json
+{
+  "category": "semantic",
+  "content": "The project uses MySQL 8.4."
+}
+```
+
+### 8.3 get_memory
+
+Retrieves a specific authorized memory.
+
+### 8.4 propose_memory_update
+
+Submits an update candidate.
+
+### 8.5 get_memory_timeline
+
+Retrieves authorized memory history.
+
+### 8.6 submit_memory_feedback
+
+Submits a correction or feedback item.
+
+### 8.7 delete_memory
+
+Requests a deletion operation.
+
+This operation must require explicit user authorization and must not be silently triggered by an ordinary model decision.
+
+### 8.8 Tool Security
+
+The following values must be derived by the application:
+
+- Authenticated user ID.
+- Scope ID.
+- Conversation ID.
+- Permission context.
+- Authorization state.
+
+Do not trust the LLM to supply these values.
+
+Tool execution must use a server-side permission layer.
+
+---
+
+## 9. Recommended Internal Package Structure
+
+The following is a logical proposal, not a mandatory physical layout.
+
+```text
+memory/
+├── api/
+├── application/
+│   ├── MemoryService
+│   ├── MemoryRetrievalService
+│   ├── MemoryExtractionService
+│   └── MemoryLifecycleService
+│
+├── domain/
+│   ├── Memory
+│   ├── MemoryVersion
+│   ├── MemoryEvidence
+│   └── MemoryStatus
+│
+├── infrastructure/
+│   ├── persistence/
+│   ├── vector/
+│   ├── mem0/
+│   └── embedding/
+│
+├── review/
+├── timeline/
+├── synchronization/
+└── configuration/
+```
+
+The implementation must follow the existing Girlfriend package conventions.
+
+Do not reorganize the whole application solely to match this example.
+
+---
+
+## 10. Failure Handling
+
+### 10.1 Qdrant Unavailable
+
+- Skip semantic retrieval.
+- Continue ordinary conversation.
+- Preserve approved MySQL memories.
+- Record synchronization failures.
+
+### 10.2 Mem0 Unavailable
+
+- Disable operations requiring Mem0.
+- Continue ordinary conversation.
+- Do not corrupt existing memories.
+
+### 10.3 MySQL Unavailable
+
+- Stop persistent memory writes.
+- Do not claim successful persistence.
+- Continue ordinary conversation if the existing application can do so safely.
+
+### 10.4 Embedding Provider Unavailable
+
+- Skip new vector indexing.
+- Preserve pending synchronization events.
+- Retry when available.
+
+### 10.5 Timeout
+
+All external or potentially blocking memory operations must have explicit timeouts.
+
+Memory operations must not create unbounded conversation latency.
+
+---
+
+## 11. Observability
+
+Record metrics for:
+
+- Retrieval latency.
+- Extraction latency.
+- Memory candidate count.
+- Approval count.
+- Rejection count.
+- Duplicate detection count.
+- Qdrant synchronization failures.
+- Outbox backlog.
+- Deletion job failures.
+- Memory service availability.
+
+Logs must not expose unnecessary private memory content.
+
+Every operation should have a request or correlation identifier.
+
+---
+
+## 12. Integration Acceptance
+
+The integration is accepted only when:
+
+1. Existing Girlfriend functions remain intact.
+2. Memory retrieval works during ordinary conversations.
+3. Only approved memories enter normal context.
+4. Extraction produces reviewable candidates.
+5. Memory updates preserve version history.
+6. Scope isolation is tested.
+7. Tool calling cannot bypass authorization.
+8. Memory failures do not crash ordinary conversation.
+9. Qdrant synchronization can recover.
+10. The selected Mem0 integration is verified and documented.
+
+---
+
+**End of Document**

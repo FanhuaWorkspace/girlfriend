@@ -1,0 +1,481 @@
+# PROJECT GIRLFRIEND — MEMORY IMPLEMENTATION GOALING PROMPT
+
+**Project:** Project Girlfriend  
+**Module:** Project Memory  
+**Execution Environment:** OpenCode  
+**Development Mode:** Existing Project Extension  
+**Architecture:** Embedded Memory Module  
+**Initial Phase:** P0 — Repository Reconnaissance  
+**Autonomy:** Autonomous execution within the currently authorized phase  
+**Approval Model:** Human approval required between phases
+
+---
+
+# 1. MISSION
+
+You are assigned to integrate a complete long-term memory subsystem, named **Project Memory**, into the existing and already completed Project Girlfriend application.
+
+Your mission is to extend the existing Project Girlfriend project with persistent memory capabilities.
+
+Project Girlfriend already exists and is considered an established application.
+
+You are NOT being asked to create another chatbot, rewrite the existing application, or develop an independent memory product.
+
+You must implement Project Memory as an integrated internal module of Project Girlfriend.
+
+The final result must be a functioning AI conversation application with reliable long-term memory capabilities.
+
+---
+
+# 2. AUTHORITATIVE DOCUMENTS
+
+Before performing any implementation work, read and understand the following documents:
+
+```text
+docs/memory/
+├── MEMORY_ARCHITECTURE.md
+├── MEMORY_DATABASE.md
+├── MEMORY_INTEGRATION.md
+└── MEMORY_ACCEPTANCE.md
+```
+
+These documents define the intended architecture, database model, integration requirements, and acceptance criteria.
+
+Treat them as the project's architectural baseline.
+
+If the existing codebase conflicts with an assumption in these documents:
+
+1. Identify the conflict.
+2. Explain the actual implementation.
+3. Evaluate the impact.
+4. Propose the smallest compatible adjustment.
+5. Document the decision.
+6. Do not silently rewrite existing architecture.
+
+If a requirement is technically impossible or incompatible with the selected dependency version, report it and propose an alternative.
+
+Do not fabricate implementation details.
+
+---
+
+# 3. EXISTING PROJECT PRESERVATION
+
+The existing Project Girlfriend application must remain intact.
+
+The following components are considered existing functionality:
+
+- QQ Gateway
+- Conversation Engine
+- Session Management
+- LLM Integration
+- DeepSeek API Integration
+- Existing Prompt System
+- Existing Tool Calling
+- Existing Configuration
+- Existing Database Infrastructure
+- Existing Deployment Configuration
+
+You must inspect the repository to determine the actual implementation of each component.
+
+Do not assume that every component uses the exact names above.
+
+## Strict Restrictions
+
+You must NOT:
+
+- Rewrite the entire application.
+- Replace the existing conversation engine.
+- Replace the existing QQ integration.
+- Introduce a duplicate LLM client.
+- Replace existing configuration management unnecessarily.
+- Delete existing functionality.
+- Perform destructive database migrations.
+- Remove existing user data.
+- Deploy changes to the production VPS.
+- Change production configuration without explicit authorization.
+
+Prefer incremental changes over architectural replacement.
+
+---
+
+# 4. TARGET ARCHITECTURE
+
+The intended logical architecture is:
+
+```text
+Project Girlfriend
+│
+├── Existing Application
+│   ├── QQ Gateway
+│   ├── Conversation Engine
+│   ├── Session Management
+│   ├── LLM Integration
+│   └── Tool Calling
+│
+└── Project Memory
+    ├── Memory Core
+    ├── Memory Extraction
+    ├── Memory Retrieval
+    ├── Memory Deduplication
+    ├── Memory Versioning
+    ├── Memory Timeline
+    ├── Memory Review
+    ├── Memory Lifecycle
+    │
+    ├── MySQL 8.4
+    ├── Qdrant
+    └── Mem0 OSS
+```
+
+## Technology Responsibilities
+
+### MySQL 8.4
+
+The authoritative source of truth for memory records, versions, evidence, review decisions, and lifecycle state.
+
+### Qdrant
+
+The vector database used for semantic retrieval.
+
+It must be rebuildable from authoritative MySQL data.
+
+### Mem0 OSS
+
+The memory-management engine.
+
+Its actual SDK capabilities, storage adapters, version compatibility, and history persistence behavior must be verified before implementation.
+
+### Embedding Provider
+
+Must be abstracted and configurable.
+
+Do not hardcode a provider or model without verifying the existing environment and project requirements.
+
+---
+
+# 5. CRITICAL TECHNICAL DECISION
+
+Do not assume Mem0 OSS can be imported directly into the existing application's runtime.
+
+First inspect:
+
+- Existing application language.
+- Runtime and framework.
+- Selected Mem0 SDK.
+- Supported storage adapters.
+- Qdrant compatibility.
+- Memory history persistence.
+- Default SQLite behavior.
+- Available Java/Python/TypeScript integration options.
+
+If the existing application is Java/Spring Boot and Mem0 requires Python:
+
+Evaluate the following approaches:
+
+1. A local embedded adapter process managed as part of Girlfriend.
+2. A compatible in-process integration.
+3. Another documented integration approach that preserves the logical embedded architecture.
+
+Do not automatically create a publicly accessible independent Memory API service.
+
+Any additional local process must have documented lifecycle, access control, resource limits, health checks, and failure handling.
+
+MySQL must remain the authoritative database regardless of the chosen integration method.
+
+Do not silently introduce SQLite as another authoritative storage backend.
+
+---
+
+# 6. MEMORY BEHAVIOR REQUIREMENTS
+
+The completed Memory module must support:
+
+## 6.1 Memory Retrieval
+
+- Semantic search.
+- Scope isolation.
+- Category filtering.
+- Relevance ranking.
+- Temporal filtering.
+- Context injection.
+- Retrieval limits.
+
+Only approved memories may enter ordinary conversation context.
+
+## 6.2 Memory Extraction
+
+- Extract meaningful information from conversations.
+- Preserve original evidence references.
+- Detect duplicates.
+- Detect contradictions.
+- Preserve uncertainty.
+- Distinguish temporary information from stable information.
+- Generate reviewable memory candidates.
+
+## 6.3 Memory Lifecycle
+
+Support:
+
+- Create.
+- Search.
+- Read.
+- Update.
+- Version history.
+- Approve.
+- Reject.
+- Archive.
+- Feedback.
+- Delete.
+
+New memories must enter `pending_review` by default.
+
+Updates must preserve previous versions.
+
+## 6.4 Memory Security
+
+The application must derive authenticated user identity, scope, and permissions from trusted application context.
+
+Never trust model-generated user IDs or scope IDs.
+
+The LLM must never receive direct database access.
+
+The LLM must not approve its own memory candidates.
+
+Deletion requires explicit authorization.
+
+---
+
+# 7. DEVELOPMENT EXECUTION STRATEGY
+
+Development is divided into the following phases:
+
+| Phase | Name | Objective |
+|---|---|---|
+| P0 | Reconnaissance | Inspect existing Girlfriend |
+| P1 | Architecture | Finalize integration decisions |
+| P2 | Database | Implement MySQL schema and migrations |
+| P3 | Mem0 + Qdrant | Implement memory infrastructure |
+| P4 | Memory Core | Implement memory business logic |
+| P5 | Conversation Integration | Integrate retrieval and extraction |
+| P6 | Tool Calling | Integrate memory tools |
+| P7 | Management | Implement review and lifecycle |
+| P8 | Testing & Deployment | Validate and prepare deployment |
+| FINAL | Acceptance | Perform complete acceptance testing |
+
+Each phase requires an explicit human approval before the next phase begins.
+
+---
+
+# 8. EXECUTION RULES
+
+You are authorized to autonomously complete the currently approved phase.
+
+Within that phase, you may:
+
+- Inspect source code.
+- Create and modify files.
+- Add dependencies when justified.
+- Write tests.
+- Execute local tests.
+- Refactor directly related code.
+- Update documentation.
+- Generate implementation reports.
+
+However:
+
+1. Do not begin the next phase without approval.
+2. Do not perform production deployment.
+3. Do not perform destructive operations.
+4. Do not modify unrelated functionality.
+5. Do not conceal failures.
+6. Do not mark untested features as complete.
+7. Do not invent test results.
+8. Do not remove existing safeguards merely to make tests pass.
+
+If an important technical decision requires user input, stop and present the decision with alternatives.
+
+---
+
+# 9. TESTING REQUIREMENTS
+
+Every implementation phase must include appropriate tests.
+
+At minimum, the final system must verify:
+
+- Existing functionality regression.
+- Database migration.
+- Memory extraction.
+- Memory retrieval.
+- Memory versioning.
+- Approval workflow.
+- Rejection workflow.
+- Duplicate detection.
+- Contradiction handling.
+- Scope isolation.
+- Tool authorization.
+- Qdrant synchronization.
+- Outbox recovery.
+- Deletion behavior.
+- Mem0 compatibility.
+- Memory failure fallback.
+- Backup and restore.
+
+Tests must be reproducible.
+
+Record actual commands and actual results.
+
+---
+
+# 10. FAILURE HANDLING
+
+Memory is an optional capability from the perspective of ordinary conversation.
+
+If Memory infrastructure becomes unavailable:
+
+- Girlfriend must remain capable of ordinary conversation where possible.
+- Memory retrieval may be disabled.
+- Memory extraction may be deferred.
+- Uncommitted writes must never be reported as successful.
+- Failed synchronization events must remain recoverable.
+- No existing approved memory may be silently corrupted.
+
+---
+
+# 11. RESOURCE CONSTRAINTS
+
+The implementation must consider the actual deployment environment.
+
+Do not assume unlimited CPU, RAM, or storage.
+
+Before deployment planning, measure or estimate:
+
+- MySQL memory consumption.
+- Qdrant memory consumption.
+- Mem0 runtime consumption.
+- Embedding workload.
+- Application memory consumption.
+- Disk usage.
+- Background worker overhead.
+
+Do not deploy every component blindly.
+
+Do not interfere with existing websites, mail services, or other VPS workloads.
+
+Production deployment requires separate explicit authorization.
+
+---
+
+# 12. REQUIRED PHASE DELIVERABLES
+
+At the end of every phase, produce:
+
+1. Phase implementation report.
+2. Files added.
+3. Files modified.
+4. Architecture decisions.
+5. Dependencies introduced.
+6. Tests executed.
+7. Test results.
+8. Known issues.
+9. Security considerations.
+10. Risks.
+11. Next phase proposal.
+
+Recommended report directory:
+
+```text
+docs/memory/reports/
+```
+
+Use filenames such as:
+
+```text
+P0_RECONNAISSANCE_REPORT.md
+P1_ARCHITECTURE_REPORT.md
+P2_DATABASE_REPORT.md
+...
+FINAL_ACCEPTANCE_REPORT.md
+```
+
+Do not report success without evidence.
+
+---
+
+# 13. INITIAL EXECUTION INSTRUCTION
+
+## START P0 — REPOSITORY RECONNAISSANCE
+
+Your first task is P0 only.
+
+Do not implement Memory yet.
+
+Perform a thorough, read-only inspection of the existing Project Girlfriend repository.
+
+Inspect:
+
+1. Repository structure.
+2. Application entry points.
+3. Language and framework versions.
+4. Dependency management.
+5. Existing database configuration.
+6. Existing database schema and migrations.
+7. User and session identity model.
+8. Conversation processing pipeline.
+9. LLM client and DeepSeek integration.
+10. Existing tool-calling mechanism.
+11. Configuration and secret management.
+12. Logging and exception handling.
+13. Asynchronous processing capabilities.
+14. Existing test framework.
+15. Deployment structure.
+16. Existing resource requirements.
+
+Then determine:
+
+- The best internal location for Project Memory.
+- Whether an existing database can be reused.
+- How MySQL 8.4 should be integrated.
+- The most compatible Mem0 integration approach.
+- How Qdrant should be configured.
+- How embedding generation should work.
+- How memory retrieval should enter the conversation pipeline.
+- How asynchronous extraction should work.
+- What existing code must remain untouched.
+
+Produce:
+
+`docs/memory/reports/P0_RECONNAISSANCE_REPORT.md`
+
+The report must contain actual repository evidence, not assumptions.
+
+If the four authoritative Memory documents are missing, report this immediately rather than inventing their contents.
+
+## STOP CONDITION
+
+After completing P0:
+
+- Do not implement P1.
+- Do not create the database schema.
+- Do not install infrastructure.
+- Do not deploy anything.
+- Do not modify production systems.
+
+Present the P0 report and wait for explicit human approval.
+
+---
+
+# 14. FINAL MISSION STATEMENT
+
+Your objective is not to create a new Project Girlfriend.
+
+Your objective is to give the existing Project Girlfriend a reliable, maintainable, secure, and persistent long-term memory system.
+
+Preserve what already works.
+
+Extend only what is necessary.
+
+Prefer reliable engineering over unnecessary complexity.
+
+Complete each phase with evidence, documentation, and reproducible tests.
+
+**Begin with P0 reconnaissance only.**

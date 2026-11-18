@@ -1,0 +1,465 @@
+# Project Girlfriend — Memory Database Specification
+
+**Document:** MEMORY_DATABASE.md  
+**Database:** MySQL 8.4  
+**Module:** Project Memory  
+**Status:** Database Design Specification
+
+---
+
+## 1. Database Principles
+
+MySQL 8.4 is the authoritative database for Project Memory.
+
+The database design must satisfy:
+
+1. Structured and auditable memory storage.
+2. Version history.
+3. Memory provenance.
+4. Approval workflows.
+5. Scope isolation.
+6. Temporal information.
+7. Reliable vector-index synchronization.
+8. Idempotent deletion.
+9. Future schema evolution.
+
+Qdrant is not a replacement for MySQL.
+
+The database schema must be compatible with the existing Girlfriend database architecture.
+
+Do not create a second database connection or database schema unnecessarily if the existing application already has an appropriate datasource.
+
+A dedicated database or schema may be selected after P0 inspection.
+
+---
+
+## 2. Naming Conventions
+
+Recommended table prefix:
+
+`memory_`
+
+All tables must use:
+
+- InnoDB.
+- utf8mb4.
+- Explicit primary keys.
+- Explicit indexes.
+- Foreign keys where appropriate.
+- UTC timestamps.
+- Consistent naming.
+- Version-controlled migrations.
+
+Use `BIGINT` identifiers or UUID-based identifiers according to existing project conventions.
+
+Do not introduce mixed identifier strategies without a documented reason.
+
+---
+
+## 3. Core Tables
+
+The following tables represent the logical schema.
+
+The final SQL types, constraints, indexes, and migration syntax must be adapted to the existing project.
+
+### 3.1 memory_records
+
+Stores the authoritative current memory record.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| scope_id | VARCHAR | Ownership scope |
+| owner_id | VARCHAR | Memory owner |
+| category | VARCHAR | Memory category |
+| title | VARCHAR | Optional title |
+| content | TEXT | Current memory content |
+| status | VARCHAR | Lifecycle status |
+| importance | DECIMAL | Importance score |
+| confidence | DECIMAL | Extraction confidence |
+| current_version | INT | Current version |
+| valid_from | DATETIME | Validity start |
+| valid_until | DATETIME | Validity end |
+| source_type | VARCHAR | Source type |
+| created_at | DATETIME | Creation time |
+| updated_at | DATETIME | Update time |
+| archived_at | DATETIME | Archive time |
+| deleted_at | DATETIME | Deletion time |
+
+Requirements:
+
+- `scope_id` and `owner_id` must be indexed.
+- `status` must be indexed.
+- `category` must be indexed.
+- The application must validate all score ranges.
+- Soft deletion must not imply physical deletion.
+- Ordinary retrieval must exclude non-approved records.
+
+### 3.2 memory_versions
+
+Stores immutable memory versions.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| memory_id | BIGINT / UUID | Parent memory |
+| version_number | INT | Version number |
+| content | TEXT | Version content |
+| category | VARCHAR | Category snapshot |
+| change_type | VARCHAR | Change operation |
+| change_reason | TEXT | Reason |
+| actor_type | VARCHAR | User / AI / system |
+| actor_id | VARCHAR | Actor identifier |
+| approval_status | VARCHAR | Review status |
+| created_at | DATETIME | Creation time |
+| approved_at | DATETIME | Approval time |
+
+Constraints:
+
+- Unique `(memory_id, version_number)`.
+- Approved versions must be immutable.
+- Updates must create a new version.
+- Previous versions must remain auditable.
+
+### 3.3 memory_evidence
+
+Stores references to source evidence.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| memory_id | BIGINT / UUID | Associated memory |
+| version_id | BIGINT / UUID | Associated version |
+| conversation_id | VARCHAR | Conversation reference |
+| message_id | VARCHAR | Original message reference |
+| source_type | VARCHAR | Source classification |
+| evidence_excerpt | TEXT | Minimal supporting excerpt |
+| evidence_hash | VARCHAR | Integrity identifier |
+| created_at | DATETIME | Creation time |
+
+Requirements:
+
+- Preserve source references whenever available.
+- Store only the minimum necessary excerpt.
+- Do not copy entire conversation histories into every memory record.
+- Evidence must obey the same ownership and access controls as its memory.
+
+### 3.4 memory_reviews
+
+Stores approval and rejection decisions.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| memory_id | BIGINT / UUID | Target memory |
+| version_id | BIGINT / UUID | Target version |
+| reviewer_id | VARCHAR | Reviewer |
+| decision | VARCHAR | Approve / reject |
+| reason | TEXT | Review explanation |
+| created_at | DATETIME | Decision time |
+
+Review decisions must be append-only.
+
+A rejected candidate must not silently become approved.
+
+### 3.5 memory_feedback
+
+Stores corrections and user feedback.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| memory_id | BIGINT / UUID | Target memory |
+| version_id | BIGINT / UUID | Target version |
+| actor_id | VARCHAR | Feedback actor |
+| feedback_type | VARCHAR | Feedback type |
+| content | TEXT | Feedback content |
+| status | VARCHAR | Processing status |
+| created_at | DATETIME | Submission time |
+| processed_at | DATETIME | Processing time |
+
+Feedback must not directly overwrite approved memory content.
+
+It must enter a controlled update workflow.
+
+### 3.6 memory_outbox
+
+Stores events requiring downstream processing.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| event_id | VARCHAR | Unique event identifier |
+| aggregate_id | VARCHAR | Memory identifier |
+| event_type | VARCHAR | Event type |
+| payload | JSON | Event payload |
+| status | VARCHAR | Processing status |
+| retry_count | INT | Retry count |
+| next_retry_at | DATETIME | Retry time |
+| last_error | TEXT | Last error |
+| created_at | DATETIME | Creation time |
+| processed_at | DATETIME | Completion time |
+
+Constraints:
+
+- `event_id` must be unique.
+- Events must be idempotently processed.
+- Failed events must remain inspectable.
+- Sensitive content should not be copied unnecessarily into payloads.
+
+### 3.7 memory_deletion_jobs
+
+Tracks deletion workflows.
+
+| Column | Type | Description |
+|---|---|---|
+| id | BIGINT / UUID | Primary key |
+| memory_id | BIGINT / UUID | Target memory |
+| requested_by | VARCHAR | Requesting actor |
+| authorization_reference | VARCHAR | Authorization reference |
+| status | VARCHAR | Job status |
+| mysql_completed | BOOLEAN | MySQL completion |
+| qdrant_completed | BOOLEAN | Vector deletion |
+| mem0_completed | BOOLEAN | Mem0 deletion |
+| created_at | DATETIME | Creation time |
+| completed_at | DATETIME | Completion time |
+
+Deletion jobs must be idempotent and retryable.
+
+Backup retention and eventual backup expiration must be documented separately.
+
+---
+
+## 4. Optional Supporting Tables
+
+These tables may be introduced if required by the existing implementation.
+
+### 4.1 memory_entities
+
+Stores normalized entities used by relational memories.
+
+### 4.2 memory_relations
+
+Stores relationships between entities or memories.
+
+### 4.3 memory_tags
+
+Stores normalized memory tags.
+
+### 4.4 memory_index_state
+
+Tracks synchronization and embedding versions.
+
+### 4.5 memory_audit_logs
+
+Stores security-sensitive operation records.
+
+Avoid introducing unused tables merely to make the schema appear comprehensive.
+
+---
+
+## 5. Memory Status Values
+
+Recommended status values:
+
+| Status | Description |
+|---|---|
+| pending_review | Awaiting approval |
+| approved | Approved |
+| rejected | Rejected |
+| superseded | Replaced by a newer version |
+| archived | Archived |
+| deleted | Deleted |
+
+The application must validate allowed transitions.
+
+Example:
+
+```text
+pending_review
+    ├── approved
+    └── rejected
+
+approved
+    ├── superseded
+    ├── archived
+    └── deleted
+
+archived
+    └── deleted
+```
+
+A rejected memory may be resubmitted as a new candidate, but must not be silently reactivated.
+
+---
+
+## 6. Versioning Strategy
+
+Every approved change must have a version number.
+
+Example:
+
+```text
+Memory ID: 1001
+
+Version 1:
+    Original approved content
+
+Version 2:
+    Updated approved content
+
+Version 3:
+    New approved content
+```
+
+Requirements:
+
+- Never overwrite historical versions.
+- Use optimistic locking.
+- Verify expected version before update.
+- Reject stale updates.
+- Preserve the actor and reason.
+- Keep previous content available for authorized auditing.
+
+---
+
+## 7. Transaction Strategy
+
+Operations involving MySQL must use transactions.
+
+Example approval operation:
+
+```text
+BEGIN
+
+1. Lock target memory.
+2. Verify ownership and scope.
+3. Verify current status.
+4. Verify candidate version.
+5. Mark candidate approved.
+6. Supersede previous approved version.
+7. Update current memory record.
+8. Insert Qdrant synchronization event.
+
+COMMIT
+```
+
+Qdrant synchronization occurs asynchronously after commit.
+
+Never attempt to pretend that a MySQL transaction also includes Qdrant.
+
+---
+
+## 8. Qdrant Metadata
+
+Each vector point should contain a stable identifier and limited metadata.
+
+Recommended fields:
+
+```json
+{
+  "memory_id": "1001",
+  "scope_id": "scope-id",
+  "owner_id": "owner-id",
+  "category": "semantic",
+  "version": 2,
+  "status": "approved",
+  "embedding_model": "configured-model"
+}
+```
+
+The exact payload schema must match the selected Qdrant version and indexing strategy.
+
+Avoid placing unnecessary sensitive content in vector payloads.
+
+Every retrieval result must be verified against MySQL before being used as an authoritative memory.
+
+---
+
+## 9. Indexes
+
+Recommended indexes:
+
+```text
+memory_records:
+    (scope_id, owner_id, status)
+    (scope_id, category, status)
+    (updated_at)
+
+memory_versions:
+    UNIQUE(memory_id, version_number)
+
+memory_evidence:
+    (memory_id)
+    (conversation_id, message_id)
+
+memory_reviews:
+    (memory_id, created_at)
+
+memory_feedback:
+    (memory_id, status)
+
+memory_outbox:
+    UNIQUE(event_id)
+    (status, next_retry_at)
+
+memory_deletion_jobs:
+    (status, created_at)
+```
+
+The final indexes must be validated using actual query patterns and EXPLAIN.
+
+---
+
+## 10. Migration Requirements
+
+All schema changes must use the migration framework already present in Girlfriend.
+
+Requirements:
+
+1. Version-controlled migrations.
+2. No manual production schema changes.
+3. No destructive migration without explicit approval.
+4. Migration rollback or forward-recovery plan.
+5. Migration tested on a disposable database.
+6. Existing tables and data preserved.
+7. Migration report generated after execution.
+
+Do not assume Flyway, Liquibase, or another migration framework exists before inspecting the repository.
+
+---
+
+## 11. Data Retention and Privacy
+
+The system must distinguish:
+
+- Logical deletion.
+- Qdrant index deletion.
+- Mem0 record deletion.
+- Physical database deletion.
+- Backup expiration.
+
+A deletion request must not be marked completely fulfilled until all applicable stages are verified.
+
+The system must not store passwords, authentication tokens, private keys, or other secrets as memories.
+
+---
+
+## 12. Database Acceptance Criteria
+
+The database implementation is accepted only when:
+
+- All required migrations succeed.
+- Existing application data remains intact.
+- Memory ownership and scope constraints work.
+- Version history is preserved.
+- Approval and rejection are auditable.
+- Outbox events are reliable.
+- Deletion jobs are retryable.
+- Qdrant synchronization is recoverable.
+- Relevant queries use appropriate indexes.
+- Integration tests pass against MySQL 8.4.
+
+---
+
+**End of Document**

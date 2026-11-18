@@ -1,0 +1,531 @@
+# Project Girlfriend — Memory Architecture
+
+**Document:** MEMORY_ARCHITECTURE.md  
+**Project:** Project Girlfriend  
+**Module:** Project Memory  
+**Status:** Architecture Specification  
+**Database:** MySQL 8.4  
+**Vector Database:** Qdrant  
+**Memory Engine:** Mem0 OSS
+
+---
+
+## 1. Purpose
+
+Project Memory is an embedded long-term memory subsystem inside Project Girlfriend.
+
+Its purpose is to provide persistent, structured, searchable, updateable, and auditable memory for the existing AI conversation system.
+
+Project Memory is NOT an independent application.
+
+It must be implemented as an internal module of the existing Project Girlfriend project.
+
+### 1.1 Core Objectives
+
+1. Preserve useful information across conversations.
+2. Retrieve relevant memories during conversations.
+3. Extract candidate memories from conversation history.
+4. Detect duplicate and contradictory memories.
+5. Support memory updates and version history.
+6. Support temporal memory and event timelines.
+7. Allow controlled memory review and correction.
+8. Maintain traceability to original conversation evidence.
+9. Keep ordinary conversations operational when memory services are unavailable.
+
+### 1.2 Non-Goals
+
+The Memory module must not:
+
+- Replace the existing conversation engine.
+- Replace the existing LLM integration.
+- Replace the existing QQ Gateway.
+- Rewrite existing user/session management.
+- Introduce an independent user-facing application.
+- Allow the LLM to directly execute database queries.
+- Automatically promote every extracted statement into approved memory.
+- Treat vector search results as authoritative facts.
+
+---
+
+## 2. System Architecture
+
+### 2.1 Logical Architecture
+
+```text
+Project Girlfriend
+│
+├── Existing Application
+│   ├── QQ Gateway
+│   ├── Conversation Engine
+│   ├── Session Management
+│   ├── LLM Integration
+│   └── Prompt Management
+│
+└── Project Memory
+    │
+    ├── Memory API / Facade
+    │
+    ├── Memory Core
+    │   ├── Memory Extraction
+    │   ├── Memory Retrieval
+    │   ├── Memory Update
+    │   ├── Memory Deduplication
+    │   ├── Memory Timeline
+    │   ├── Memory Review
+    │   └── Memory Lifecycle
+    │
+    ├── Memory Infrastructure
+    │   ├── MySQL Repository
+    │   ├── Qdrant Adapter
+    │   ├── Mem0 Adapter
+    │   ├── Embedding Provider
+    │   └── Outbox Processor
+    │
+    └── Memory Administration
+        ├── Memory Inspection
+        ├── Memory Feedback
+        └── Memory Deletion
+```
+
+### 2.2 Infrastructure Architecture
+
+```text
+Project Girlfriend
+       │
+       ▼
+Memory Facade
+       │
+       ├──────────────► MySQL 8.4
+       │                  │
+       │                  ├── Memory Records
+       │                  ├── Memory Versions
+       │                  ├── Memory Evidence
+       │                  ├── Review Records
+       │                  └── Outbox Events
+       │
+       ├──────────────► Mem0 OSS
+       │                  │
+       │                  └── Memory Operations
+       │
+       └──────────────► Qdrant
+                          │
+                          └── Vector Index
+```
+
+The diagram represents logical responsibilities, not mandatory process boundaries.
+
+The implementation must preserve the existing Girlfriend runtime and deployment architecture.
+
+---
+
+## 3. Technology Responsibilities
+
+### 3.1 MySQL 8.4
+
+MySQL is the authoritative source of truth.
+
+It stores:
+
+- Memory records.
+- Memory versions.
+- Memory status.
+- Memory categories.
+- Original evidence references.
+- Review decisions.
+- Memory ownership and scope.
+- Index synchronization status.
+- Deletion tasks.
+- Audit events.
+
+No memory may be considered authoritative solely because it exists in Qdrant.
+
+### 3.2 Qdrant
+
+Qdrant provides semantic vector retrieval.
+
+It stores:
+
+- Embeddings.
+- Memory identifiers.
+- Scope identifiers.
+- Limited filtering metadata.
+- Index version information.
+
+Qdrant must be rebuildable from approved MySQL records.
+
+Qdrant must not be treated as the primary database.
+
+### 3.3 Mem0 OSS
+
+Mem0 is responsible for memory-management capabilities such as:
+
+- Memory extraction.
+- Semantic memory operations.
+- Memory search.
+- Memory update operations.
+- Deduplication assistance.
+
+Mem0 is an infrastructure component, not the authoritative business database.
+
+The implementation must inspect the selected Mem0 OSS version and verify:
+
+- SDK compatibility.
+- Storage adapters.
+- Qdrant integration.
+- History storage behavior.
+- Metadata support.
+- Update and deletion semantics.
+
+Do not assume Mem0 automatically stores all history and metadata in MySQL.
+
+If its default history backend uses SQLite, the implementation must explicitly address this behavior.
+
+The final architecture must not silently introduce an unmanaged SQLite database.
+
+### 3.4 Embedding Provider
+
+Embedding generation must be abstracted behind an interface.
+
+Requirements:
+
+- Configurable provider.
+- Configurable model.
+- Configurable dimensions.
+- Consistent normalization behavior.
+- Explicit model-version tracking.
+- Retry and timeout handling.
+
+Changing embedding models or dimensions requires an index migration or rebuild strategy.
+
+---
+
+## 4. Memory Categories
+
+The system supports four primary memory categories.
+
+### 4.1 Episodic Memory
+
+Records specific events and experiences.
+
+Examples:
+
+- A project was started.
+- A configuration was changed.
+- A decision was made.
+- A particular conversation event occurred.
+
+### 4.2 Semantic Memory
+
+Stores relatively stable facts and knowledge.
+
+Examples:
+
+- Project architecture.
+- Technology preferences.
+- Previously established technical decisions.
+
+### 4.3 Relational Memory
+
+Stores relationships between entities.
+
+Examples:
+
+- Project dependencies.
+- Component ownership.
+- Relationships between services and modules.
+
+### 4.4 Temporal Memory
+
+Stores time-dependent facts and events.
+
+Examples:
+
+- A configuration was valid during a specific period.
+- A task was completed on a particular date.
+- A previous preference was replaced.
+
+Temporal memories must support valid-time and recorded-time semantics where appropriate.
+
+---
+
+## 5. Memory Lifecycle
+
+Every memory must have an explicit status.
+
+| Status | Meaning |
+|---|---|
+| pending_review | Awaiting approval |
+| approved | Available for normal retrieval |
+| rejected | Rejected candidate |
+| superseded | Replaced by a newer version |
+| archived | Retained but not normally retrieved |
+| deleted | Deletion completed or logically marked |
+
+### 5.1 Creation
+
+Newly extracted memories enter pending_review by default.
+
+The extraction process must preserve evidence references.
+
+### 5.2 Approval
+
+Only approved memories may enter ordinary retrieval results.
+
+Approval must be performed through an authorized operation.
+
+### 5.3 Update
+
+An update must:
+
+1. Identify the target memory.
+2. Read its current version.
+3. Compare the proposed change.
+4. Preserve the old version.
+5. Create a new candidate version.
+6. Require approval where applicable.
+7. Synchronize the approved version to Qdrant.
+
+### 5.4 Deletion
+
+Deletion must be auditable and idempotent.
+
+The deletion workflow must consider:
+
+- MySQL records.
+- Qdrant vectors.
+- Mem0-managed records.
+- Derived indexes.
+- Cached content.
+- Backup retention policies.
+
+The system must not claim that all copies have been erased before the deletion workflow confirms completion.
+
+---
+
+## 6. Memory Retrieval
+
+Retrieval must combine semantic relevance and business constraints.
+
+Recommended logical flow:
+
+```text
+Incoming Message
+      │
+      ▼
+Build Retrieval Context
+      │
+      ▼
+Generate Query Embedding
+      │
+      ▼
+Qdrant Candidate Search
+      │
+      ▼
+MySQL Status Verification
+      │
+      ▼
+Scope / Permission Filtering
+      │
+      ▼
+Relevance Ranking
+      │
+      ▼
+Memory Context Assembly
+      │
+      ▼
+Conversation Engine
+```
+
+### 6.1 Retrieval Constraints
+
+- Only approved memories are eligible.
+- Scope isolation is mandatory.
+- Deleted and archived memories are excluded from ordinary retrieval.
+- Retrieved memories must retain their identifiers and provenance.
+- Low-confidence results must not be presented as established facts.
+- Retrieval must support configurable limits.
+- Context injection must respect the LLM context budget.
+
+### 6.2 Retrieval Ranking
+
+Ranking may consider:
+
+- Semantic similarity.
+- Memory importance.
+- Recency.
+- Category.
+- Temporal validity.
+- User feedback.
+- Project relevance.
+
+Ranking weights must be configurable rather than hardcoded throughout the application.
+
+---
+
+## 7. Consistency Architecture
+
+MySQL and Qdrant do not share a transaction.
+
+Therefore, the implementation must use an Outbox Pattern or an equivalent reliable synchronization mechanism.
+
+### 7.1 Write Flow
+
+```text
+Memory Approval
+      │
+      ▼
+MySQL Transaction
+      │
+      ├── Update Memory
+      ├── Create Version
+      └── Create Outbox Event
+                │
+                ▼
+          Outbox Worker
+                │
+                ▼
+             Qdrant
+                │
+                ▼
+          Mark Event Done
+```
+
+### 7.2 Reliability Requirements
+
+- Idempotent event processing.
+- Retry with backoff.
+- Failed-event tracking.
+- Reconciliation support.
+- Index rebuild support.
+- No silent synchronization failures.
+
+MySQL remains authoritative during synchronization failures.
+
+---
+
+## 8. Security and Privacy
+
+### 8.1 Identity
+
+The Memory module must derive user and scope identity from trusted application authentication/session context.
+
+Never trust a scope identifier supplied solely by an LLM tool argument.
+
+### 8.2 Access Control
+
+Every operation must verify:
+
+- User ownership.
+- Scope membership.
+- Operation permission.
+- Memory status.
+- Administrative authorization where necessary.
+
+### 8.3 Sensitive Information
+
+The extraction process must minimize collection of sensitive personal information and third-party information.
+
+The system must support exclusion rules and explicit user correction.
+
+### 8.4 Auditability
+
+Important operations must record:
+
+- Actor.
+- Operation.
+- Target memory.
+- Timestamp.
+- Previous version.
+- New version.
+- Result.
+- Request identifier.
+
+Secrets and raw credentials must never be stored in memory.
+
+---
+
+## 9. Failure Handling
+
+Memory must be an optional capability from the perspective of the conversation engine.
+
+If Qdrant is unavailable:
+
+- Normal conversation must continue.
+- Semantic retrieval may be temporarily disabled.
+- Existing MySQL operations must remain available where safe.
+
+If Mem0 is unavailable:
+
+- Normal conversation must continue.
+- Memory extraction and advanced operations may be disabled.
+- Existing approved memories must not be corrupted.
+
+If MySQL is unavailable:
+
+- Memory writes must stop.
+- The application must not report uncommitted memories as saved.
+- Normal conversation may continue without persistent memory.
+
+---
+
+## 10. Configuration
+
+All configuration must use the existing Girlfriend configuration system.
+
+Expected configuration groups:
+
+```yaml
+memory:
+  enabled: true
+
+  database:
+    # Reuse existing datasource where appropriate.
+
+  vector:
+    enabled: true
+    collection: girlfriend_memory
+
+  mem0:
+    enabled: true
+
+  embedding:
+    provider: configurable
+    model: configurable
+    dimensions: configurable
+
+  retrieval:
+    max-results: 8
+    min-score: configurable
+
+  lifecycle:
+    require-review: true
+
+  synchronization:
+    outbox-enabled: true
+    retry-limit: configurable
+```
+
+This is a logical configuration example. Exact property names and configuration format must follow the existing project.
+
+Secrets must be supplied through secure environment configuration, not committed to source control.
+
+---
+
+## 11. Architecture Acceptance
+
+The architecture is accepted only when:
+
+1. Memory is integrated into the existing Girlfriend project.
+2. No duplicate conversation engine is created.
+3. MySQL is authoritative.
+4. Qdrant is rebuildable.
+5. Mem0 integration is verified against the actual selected version.
+6. Memory operations preserve provenance.
+7. Normal retrieval excludes unapproved memories.
+8. Scope isolation is enforced.
+9. Database/vector synchronization is recoverable.
+10. Memory failure does not crash ordinary conversations.
+
+---
+
+**End of Document**

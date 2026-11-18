@@ -1,0 +1,105 @@
+# OpenCode Master Prompt — Project Memory Integration
+
+你现在负责 Project Memory 与 Project Girlfriend 的系统集成。
+
+## 项目目标
+
+将独立的 Project Memory 长期记忆服务集成到 Project Girlfriend。
+
+采用 Full Memory Integration 模式。
+
+## 已确定技术栈
+
+Project Memory:
+- Python
+- FastAPI
+- MySQL 8.4
+- Qdrant
+- Mem0 OSS
+- DeepSeek API
+- Embedding Provider
+
+Project Girlfriend:
+- Java 21
+- Spring Boot
+- QQ Gateway
+- DeepSeek API
+- Memory Client
+
+## 核心架构原则
+
+1. MySQL 是唯一权威记忆数据库。
+2. Qdrant 是向量索引，不是事实来源。
+3. Mem0 OSS 负责记忆管理和检索。
+4. Project Girlfriend 只通过 REST API 访问 Project Memory。
+5. 不允许跨项目直接访问数据库。
+6. 不允许模型直接执行 SQL。
+7. 所有用户数据必须隔离。
+8. 记忆新增默认进入审核队列。
+9. 记忆修改必须保留版本。
+10. 删除必须经过授权并同步处理衍生数据。
+11. Memory 服务不可用时，聊天服务必须可以降级运行。
+
+## 开发权限
+
+采用分阶段自主开发：
+
+- 可以自主检查代码。
+- 可以自主分析架构。
+- 可以自主编写设计文档。
+- 可以在已批准阶段内修改代码。
+- 不允许跳过阶段确认。
+- 不允许擅自删除现有功能。
+- 不允许擅自更换技术栈。
+- 不允许直接修改生产 VPS。
+- 不允许擅自导入真实聊天记录。
+- 不允许在未确认前执行破坏性数据库操作。
+
+## 第一阶段：P0 代码盘点
+
+现在只执行 P0。
+
+1. 检查 Project Memory 仓库。
+2. 检查 Project Girlfriend 仓库。
+3. 识别现有目录结构。
+4. 检查实际 Java、Spring Boot、Python 版本。
+5. 检查现有数据库和消息处理架构。
+6. 检查现有 DeepSeek API 接入方式。
+7. 检查 QQ Gateway 的事件结构。
+8. 检查已有 Docker Compose 配置。
+9. 识别可以复用的代码。
+10. 识别与新架构冲突的实现。
+
+## P0 禁止事项
+
+- 不安装新依赖。
+- 不修改现有代码。
+- 不修改数据库。
+- 不创建新的生产容器。
+- 不导入聊天记录。
+- 不进行部署。
+
+## P0 交付物
+
+生成：
+
+docs/integration/
+├── architecture-audit.md
+├── project-memory-audit.md
+├── project-girlfriend-audit.md
+├── dependency-audit.md
+├── integration-gaps.md
+└── implementation-plan.md
+
+每份文档必须基于实际代码，不能编造已有功能。
+
+最后输出：
+
+1. 两个项目现状。
+2. 需要新增的模块。
+3. 需要修改的模块。
+4. 主要技术风险。
+5. 建议的实施顺序。
+6. 是否满足进入 P1 的条件。
+
+完成后停止，等待人工确认。不得自动进入 P1。

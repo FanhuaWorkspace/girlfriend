@@ -1,0 +1,479 @@
+# Project Girlfriend — Memory Acceptance Specification
+
+**Document:** MEMORY_ACCEPTANCE.md  
+**Project:** Project Girlfriend  
+**Module:** Project Memory  
+**Status:** Acceptance Specification
+
+---
+
+## 1. Purpose
+
+This document defines the final acceptance criteria for embedding Project Memory into the existing Project Girlfriend application.
+
+The objective is to verify that the Memory module is functional, reliable, secure, maintainable, and compatible with the completed Girlfriend system.
+
+This document is the final acceptance authority for the Memory implementation.
+
+---
+
+## 2. Acceptance Principles
+
+The implementation must satisfy the following:
+
+1. Existing Girlfriend functionality remains operational.
+2. Memory is integrated into the existing application.
+3. MySQL 8.4 remains authoritative.
+4. Qdrant provides semantic vector retrieval.
+5. Mem0 OSS is integrated through a verified adapter.
+6. Memory lifecycle is auditable.
+7. Retrieval respects approval and ownership.
+8. Memory operations do not compromise ordinary conversations.
+9. Deployment does not damage existing infrastructure.
+10. All acceptance criteria are supported by reproducible tests.
+
+A feature is not accepted merely because its code exists.
+
+It must be demonstrated through tests or verifiable runtime evidence.
+
+---
+
+## 3. Existing Project Preservation
+
+### 3.1 Functional Regression
+
+Verify that the existing features still work:
+
+- Application startup.
+- Existing configuration loading.
+- QQ Gateway connection.
+- Incoming message handling.
+- Outgoing message handling.
+- Existing session management.
+- Existing LLM calls.
+- Existing tool calling.
+- Existing conversation history.
+- Existing error handling.
+
+### 3.2 Compatibility
+
+Verify:
+
+- No unnecessary framework upgrades.
+- No unnecessary runtime changes.
+- No duplicate application entry points.
+- No replacement of existing business logic.
+- No destructive database changes.
+- No accidental removal of existing dependencies.
+
+Any unavoidable compatibility change must be documented and approved.
+
+---
+
+## 4. Database Acceptance
+
+### 4.1 Schema
+
+Verify:
+
+- Required tables exist.
+- Primary keys are valid.
+- Foreign keys are valid where used.
+- Unique constraints work.
+- Indexes match actual query patterns.
+- Character encoding is correct.
+- UTC timestamp handling is consistent.
+
+### 4.2 Migration
+
+Verify:
+
+- Migrations execute successfully.
+- Migrations work on a clean test database.
+- Existing Girlfriend data remains intact.
+- Migration failures can be diagnosed.
+- Rollback or forward-recovery procedures are documented.
+
+### 4.3 Versioning
+
+Test:
+
+1. Create a candidate.
+2. Approve version 1.
+3. Propose version 2.
+4. Reject version 2.
+5. Confirm version 1 remains active.
+6. Submit another version 2 candidate.
+7. Approve it.
+8. Confirm historical version 1 remains auditable.
+
+### 4.4 Concurrency
+
+Test:
+
+- Two updates against the same expected version.
+- Duplicate approval requests.
+- Repeated outbox events.
+- Concurrent deletion requests.
+
+Stale updates must be rejected safely.
+
+---
+
+## 5. Memory Extraction Acceptance
+
+Verify that:
+
+- Meaningful facts can be extracted.
+- Structured output validation works.
+- Evidence references are preserved.
+- Duplicate candidates are detected.
+- Contradictory candidates are identified.
+- Uncertain facts remain marked as uncertain.
+- Temporary facts are not automatically treated as permanent.
+- Sensitive information is minimized.
+- Secrets are rejected.
+- Failed extraction does not break conversation processing.
+
+New candidates must enter pending_review by default.
+
+---
+
+## 6. Retrieval Acceptance
+
+Verify:
+
+### 6.1 Semantic Search
+
+- Relevant memories can be found.
+- Irrelevant memories are not routinely returned.
+- Retrieval limits are respected.
+- Ranking is deterministic enough to test.
+- Embedding errors are handled.
+
+### 6.2 Status Filtering
+
+Test that:
+
+- Approved memories can be retrieved.
+- Pending memories cannot be retrieved normally.
+- Rejected memories cannot be retrieved normally.
+- Superseded memories are excluded from normal retrieval.
+- Archived memories are excluded from normal retrieval.
+- Deleted memories cannot be retrieved.
+
+### 6.3 Scope Isolation
+
+Create two independent scopes.
+
+Verify that:
+
+- Scope A cannot retrieve Scope B memories.
+- Scope B cannot retrieve Scope A memories.
+- Supplying a different scope in LLM tool arguments cannot bypass authorization.
+- Direct memory ID access still verifies ownership.
+
+This is a mandatory security requirement.
+
+---
+
+## 7. Memory Lifecycle Acceptance
+
+Verify the complete lifecycle:
+
+```text
+Extract
+  │
+  ▼
+pending_review
+  │
+  ├── Approve
+  │      │
+  │      ▼
+  │   approved
+  │
+  └── Reject
+         │
+         ▼
+      rejected
+```
+
+Verify:
+
+- Approval is authorized.
+- Rejection is recorded.
+- Updates create new versions.
+- Old versions remain auditable.
+- Archive operations work.
+- Feedback is processed through a controlled workflow.
+- Deletion requires authorization.
+
+---
+
+## 8. MySQL and Qdrant Consistency
+
+Verify:
+
+1. Approved memories generate synchronization events.
+2. Outbox events are persisted in the same MySQL transaction as the relevant business change.
+3. Qdrant receives the expected vectors.
+4. Duplicate events do not create duplicate logical records.
+5. Temporary Qdrant failures are retried.
+6. Failed events can be inspected.
+7. Deleted memories are removed from the vector index.
+8. Reconciliation can identify inconsistent indexes.
+9. Qdrant can be rebuilt from authoritative MySQL records.
+
+The system must never silently treat Qdrant as authoritative.
+
+---
+
+## 9. Mem0 Acceptance
+
+Verify the actual selected Mem0 OSS version.
+
+The acceptance report must include:
+
+- Version and dependency information.
+- Integration method.
+- Qdrant adapter configuration.
+- Embedding configuration.
+- History persistence behavior.
+- SQLite usage, if any.
+- MySQL authority guarantees.
+- Update behavior.
+- Delete behavior.
+- Error handling.
+
+A successful basic search call is not sufficient proof of complete integration.
+
+The system must demonstrate that Mem0 operations do not bypass the authoritative memory lifecycle or scope security.
+
+---
+
+## 10. Conversation Integration Acceptance
+
+Test complete conversation flows.
+
+### Scenario A: Existing Memory Retrieval
+
+1. Create an approved memory.
+2. Send a related QQ message.
+3. Confirm retrieval occurs.
+4. Confirm relevant memory enters the LLM context.
+5. Confirm the conversation completes normally.
+
+### Scenario B: New Memory Candidate
+
+1. Send a message containing a meaningful long-term fact.
+2. Complete the normal conversation.
+3. Trigger extraction.
+4. Confirm a candidate is created.
+5. Confirm its status is pending_review.
+6. Confirm it is not available through ordinary retrieval.
+
+### Scenario C: Memory Update
+
+1. Create and approve a memory.
+2. Provide a correction.
+3. Submit an update candidate.
+4. Approve the new version.
+5. Confirm the old version remains in history.
+
+### Scenario D: No Relevant Memory
+
+1. Send a message unrelated to stored memories.
+2. Confirm the system does not inject irrelevant memory content.
+3. Confirm ordinary conversation remains unchanged.
+
+### Scenario E: Memory Failure
+
+1. Make Qdrant temporarily unavailable.
+2. Send a normal message.
+3. Confirm the application continues responding.
+4. Confirm the failure is logged.
+5. Restore Qdrant.
+6. Confirm pending synchronization recovers.
+
+---
+
+## 11. Tool Calling Acceptance
+
+Verify that:
+
+- Search tools work.
+- Candidate creation works.
+- Memory detail retrieval works.
+- Update proposals work.
+- Timeline retrieval works.
+- Feedback submission works.
+- Deletion authorization works.
+
+Security tests must verify:
+
+- The LLM cannot choose another user's scope.
+- The LLM cannot approve its own candidates.
+- The LLM cannot execute raw SQL.
+- The LLM cannot access Qdrant directly.
+- The LLM cannot bypass deletion authorization.
+- Tool outputs do not expose unnecessary sensitive content.
+
+---
+
+## 12. Performance Acceptance
+
+Measure:
+
+- Memory retrieval latency.
+- Embedding latency.
+- Extraction latency.
+- MySQL query latency.
+- Qdrant query latency.
+- Outbox processing throughput.
+- Memory-related application resource consumption.
+
+All measurements must include the test environment and workload.
+
+Suggested initial engineering targets:
+
+| Metric | Initial Target |
+|---|---|
+| Memory retrieval | p95 below 800 ms |
+| MySQL ordinary query | p95 below 200 ms |
+| Memory timeout | Configurable |
+| Outbox recovery | No lost committed events |
+| Conversation availability | Independent of optional Memory availability |
+
+These are initial targets, not claims about achieved performance. Adjust them based on actual deployment hardware and test results.
+
+---
+
+## 13. Deployment Acceptance
+
+Verify:
+
+- Existing deployment method remains compatible.
+- Memory configuration is externalized.
+- Secrets are not committed.
+- MySQL 8.4 is configured correctly.
+- Qdrant persistence is enabled.
+- Qdrant memory usage is measured.
+- Mem0 runtime requirements are understood.
+- Application startup and shutdown are clean.
+- Logs and health checks are available.
+- Existing websites, mail services, and other VPS workloads remain unaffected.
+
+### 13.1 Backup
+
+Verify:
+
+- MySQL backup.
+- Qdrant backup or reproducible rebuild procedure.
+- Configuration backup.
+- Encryption where appropriate.
+- Backup integrity checks.
+- Restore test.
+
+A backup that has never been restored successfully is not considered verified.
+
+---
+
+## 14. Security Acceptance
+
+Mandatory tests:
+
+- Cross-scope retrieval denial.
+- Unauthorized memory detail access denial.
+- Unauthorized approval denial.
+- Unauthorized deletion denial.
+- Invalid memory status transition denial.
+- SQL injection resistance.
+- Tool argument validation.
+- Secret filtering.
+- Sensitive log filtering.
+- Safe error responses.
+
+No unresolved critical or high-severity security issue may remain at final acceptance.
+
+---
+
+## 15. Documentation Acceptance
+
+The following documents must be present and consistent with the implementation:
+
+- MEMORY_ARCHITECTURE.md
+- MEMORY_DATABASE.md
+- MEMORY_INTEGRATION.md
+- MEMORY_ACCEPTANCE.md
+
+Additional implementation documentation should include:
+
+- Installation and configuration.
+- Migration instructions.
+- Mem0 adapter details.
+- Qdrant collection configuration.
+- Backup and restore.
+- Troubleshooting.
+- Known limitations.
+
+Documentation must describe actual behavior, not merely planned behavior.
+
+---
+
+## 16. Final Acceptance Report
+
+OpenCode must produce:
+
+```text
+MEMORY_FINAL_ACCEPTANCE_REPORT.md
+```
+
+The report must include:
+
+1. Implementation summary.
+2. Modified and added files.
+3. Architecture actually implemented.
+4. Database schema and migration results.
+5. Mem0 integration details.
+6. Qdrant integration details.
+7. Test execution results.
+8. Security test results.
+9. Performance measurements.
+10. Deployment verification.
+11. Known limitations.
+12. Outstanding risks.
+13. Backup and restore verification.
+14. Final acceptance recommendation.
+
+Each criterion must be marked:
+
+- PASS
+- FAIL
+- NOT TESTED
+- NOT APPLICABLE
+
+Do not mark untested functionality as PASS.
+
+---
+
+## 17. Final Acceptance Conditions
+
+Project Memory is accepted only if:
+
+- All mandatory functional tests pass.
+- All mandatory security tests pass.
+- Existing Girlfriend functionality remains intact.
+- MySQL authority is preserved.
+- Qdrant consistency and rebuild procedures work.
+- Mem0 integration is verified.
+- Scope isolation is demonstrated.
+- Memory lifecycle is auditable.
+- Failure handling is demonstrated.
+- Backup and restore are verified.
+- No unresolved critical or high-severity issues remain.
+
+Any failed mandatory condition blocks final acceptance.
+
+---
+
+**End of Document**
