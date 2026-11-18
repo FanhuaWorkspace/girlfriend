@@ -236,7 +236,7 @@ def retry_dead_events() -> dict:
 def list_memories(status: str | None = None, category: str | None = None, limit: int = 50,
                   x_scope_id: str = Header(alias="X-Scope-Id")) -> dict:
     sql = ("SELECT public_id, category, title, content, status, importance, confidence, "
-           "current_version, source_type, created_at, updated_at FROM memory_records "
+           "current_version, source_type, conflict_with, created_at, updated_at FROM memory_records "
            "WHERE scope_id=%s AND deleted_at IS NULL")
     params: list[Any] = [x_scope_id]
     if status:

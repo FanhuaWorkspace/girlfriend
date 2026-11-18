@@ -195,3 +195,65 @@ docker builder prune -f
 
 
 
+
+---
+
+## 7. 记忆服务（Project Memory）运维
+
+> 2026-11-18 新增。两个容器均**无宿主端口**，只能从 Docker 内网访问。
+
+| 容器 | 内存上限 | 作用 |
+|---|---|---|
+| `girlfriend-memory` | 450 MB | FastAPI + 本地 ONNX embedding + Mem0 适配器 |
+| `girlfriend-qdrant` | 200 MB | 向量库（collection `memory_v1`，512 维） |
+
+启用方式：`docker compose --profile memory up -d`（默认 `up` 不会启动它们）。
+
+### 7.1 健康与日志
+
+```bash
+docker exec girlfriend-memory python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8100/health',timeout=5).read().decode())"
+docker logs --tail 100 girlfriend-memory
+docker logs --tail 50 girlfriend-qdrant
+```
+
+`/health` 返回 `mysql / qdrant / embedding.loaded / outboxPending / outboxDead`。
+
+### 7.2 模型文件
+
+模型在 `deployment/data/memory/models/bge-small-zh-v1.5/`（`model.onnx` 91 MB + `tokenizer.json`）。
+来源：`hf-mirror.com/Xenova/bge-small-zh-v1.5`（`storage.googleapis.com` 在本机被 403）。
+**删除后服务仍能启动但检索会失败**，需重新下载。
+
+### 7.3 令牌与账号
+
+- `MEMORY_SERVICE_TOKEN`：app ↔ memory-service 的 Bearer 令牌，存 `.env`，轮换后重启两边。
+- `memory_service` 数据库账号：只有 8 张 `memory_*` 表的 CRUD（表级授权），无 DDL。
+
+### 7.4 常见故障
+
+| 现象 | 处理 |
+|---|---|
+| app 日志 `remote memory search failed` | 记忆服务不可用；对话会自动回退本地关键词检索，不影响回复 |
+| `/health` 里 `outboxDead > 0` | 后台「记忆」页点「全部重试」，或 `POST /api/v1/memory/outbox/retry-dead` |
+| 检索结果为空但库里有数据 | 索引与库不一致：跑重建（见 7.5） |
+| memory-service 反复重启 | 看日志；常见是模型目录缺失或 Qdrant 未就绪 |
+
+### 7.5 重建向量索引
+
+```bash
+docker exec -it girlfriend-memory python -m app.reindex
+```
+
+从 MySQL 的 `approved` 记录全量重建 `memory_v1`，并写 `memory_index_state`。实测：清空 → 重建 1 条 → 检索命中。
+
+### 7.6 备份
+
+现有 `scripts/backup.sh` 整库 dump，**已包含** `memory_*` 表（实测恢复 25 张表）。
+Qdrant 数据不单独备份——它可以从 MySQL 重建（见 7.5），这是设计上的取舍。
+
+### 7.7 已知限制
+
+- Mem0 的历史库是 SQLite（`/data/mem0/history.db`，约 12 KB），位于受管卷内，随备份保留。
+- 抽取是异步的（约 3–5 秒），不影响回复延迟。
+- 记忆相关消息会多一次"规划"模型调用（约 +2.8 秒）。

@@ -148,3 +148,53 @@ curl -s https://services.fanhua.moe/gf/api/v1/system/health
 | girlfriend-napcat | 512 MB | ~208 MB |
 
 宿主机上还运行 Mailu（约 1.2 GB）。**不要**擅自调高上限或新增容器，先看 `free -m`。
+
+---
+
+## 9. 记忆服务部署（Project Memory，2026-11-18 新增）
+
+### 9.1 新增组件
+
+| 容器 | 镜像 | 端口 | 内存 |
+|---|---|---|---|
+| `girlfriend-memory` | 本地构建 `girlfriend-memory:p3`（`../girlfriend-memory`） | 无（内网 8100） | 450m |
+| `girlfriend-qdrant` | `qdrant/qdrant:v1.12.4` | 无（内网 6333） | 200m |
+
+两者都在 compose 的 `memory` profile 里，默认不随 `up` 启动：
+
+```bash
+docker compose --profile memory up -d --build qdrant memory-service
+```
+
+### 9.2 必需环境变量（写入服务器 `.env`）
+
+| 变量 | 说明 |
+|---|---|
+| `MEMORY_DB_PASSWORD` | `memory_service` 账号密码（表级授权，见 `scripts/memory-grants.sql`） |
+| `MEMORY_SERVICE_TOKEN` | app ↔ memory-service 的 Bearer 令牌 |
+| `MEMORY_EMBEDDING_MODEL` | 默认 `BAAI/bge-small-zh-v1.5` |
+| `MEMORY_EMBEDDING_DIMS` | 默认 `512` |
+| `MEMORY_TAG` | 镜像标签 |
+
+app 侧由 compose 注入：`APP_MEMORY_REMOTE_ENABLED` / `BASE_URL` / `TOKEN` / `TIMEOUT_MS` / `APP_TOOLS_ENABLED`。
+
+### 9.3 模型文件
+
+首次部署需把模型放到 `deployment/data/memory/models/bge-small-zh-v1.5/`：
+
+```bash
+# 在能访问 hf-mirror 的机器上下载
+curl -L https://hf-mirror.com/Xenova/bge-small-zh-v1.5/resolve/main/onnx/model.onnx -o model.onnx
+curl -L https://hf-mirror.com/Xenova/bge-small-zh-v1.5/resolve/main/tokenizer.json -o tokenizer.json
+# 上传后修正属主（容器内 uid 10002）
+sudo chown -R 10002:10002 deployment/data/memory
+```
+
+### 9.4 迁移与授权顺序
+
+1. 部署新 app（Flyway 自动执行 V5/V6，建 `memory_*` 表）；
+2. 执行 `scripts/memory-grants.sql` 创建 `memory_service` 账号；
+3. `docker compose --profile memory up -d --build qdrant memory-service`；
+4. 验证 `/health` 与后台「记忆」页。
+
+顺序不能颠倒：表不存在时表级授权会失败。

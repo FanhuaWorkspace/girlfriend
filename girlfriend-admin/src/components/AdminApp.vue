@@ -547,6 +547,7 @@ watch(view, (v) => {
               <div>
                 <span class="tag">{{ m.category }}</span>
                 <span class="tag" :class="m.status === 'approved' ? '' : 'warn'">{{ m.status }}</span>
+                <span v-if="m.conflict_with" class="tag warn">可能冲突</span>
                 <span class="sub">v{{ m.current_version }} · {{ m.source_type }}</span>
               </div>
               <div class="row">

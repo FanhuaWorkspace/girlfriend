@@ -34,6 +34,7 @@ def persist_candidates(
     for fact in facts:
         verdict = "NEW"
         vector = None
+        conflict_id = None
         normalized = core.normalize_content(fact)
         # 1) 先做精确匹配（便宜且确定）
         try:
@@ -55,6 +56,8 @@ def persist_candidates(
             live = [h for h in hits if _is_live(h)]
             if live:
                 verdict = core.similarity_verdict(float(live[0].score))
+                if verdict == "POSSIBLE_CONFLICT":
+                    conflict_id = int(live[0].id)
         except Exception as exc:  # 向量不可用时仍允许入库（标记未去重）
             log.warning("dedupe skipped: %s", exc)
             verdict = "UNDEDUPED"
@@ -68,10 +71,10 @@ def persist_candidates(
             """
             INSERT INTO memory_records
                 (public_id, scope_id, owner_id, category, content, status, importance, confidence,
-                 current_version, source_type)
-            VALUES (%s, %s, %s, %s, %s, 'pending_review', 0.6, 0.6, 1, 'conversation')
+                 current_version, source_type, conflict_with)
+            VALUES (%s, %s, %s, %s, %s, 'pending_review', 0.6, 0.6, 1, 'conversation', %s)
             """,
-            (public_id, scope_id, owner_id, category.upper(), fact),
+            (public_id, scope_id, owner_id, category.upper(), fact, conflict_id),
         )
         db.insert_returning_id(
             """
