@@ -2,86 +2,102 @@
 
 | 项 | 值 |
 |---|---|
-| 阶段 | P0 产出 |
+| 阶段 | P0 产出（依据 D1–D3 决策更新） |
 | 日期 | 2026-11-18 |
-| 前提 | 需先解决 `integration-gaps.md` 的 G1–G3 |
+| 路线 | **独立 memory-service（FastAPI + Mem0）+ Qdrant + 本地 BGE-M3** |
 
 ---
 
-## 0. 推荐路线（供决策）
+## 0. 目标形态
 
-**路线 A（推荐）：Java 原生扩展，不引入 Mem0/Qdrant 的强依赖**
+```
+Girlfriend (Java 25, :60001)
+   │  REST（内部网络，不暴露公网）
+   ▼
+memory-service (Python/FastAPI, :8100)   ← 新容器
+   ├── Mem0 OSS（抽取/去重/检索编排）
+   ├── BGE-M3（本地 embedding，1024 维）
+   ├── MySQL 8.4（唯一权威，复用现有实例，新库 girlfriend_memory 还是同库新表 —— 待 P1 定）
+   └── Qdrant（向量索引，可从 MySQL 重建）   ← 新容器
+```
 
-| 好处 | 代价 |
-|---|---|
-| 与现有 Java 25 / Boot 4.1.2 一致，不新增运行时 | 放弃 Mem0 现成能力 |
-| 不新增容器，符合 3.8 GB 宿主预算 | 语义去重要自己写 |
-| 可复用现有 `memory` 包、审核流、管理端 | 向量检索仍需 Qdrant（可后置） |
-
-**路线 B：Python sidecar + Mem0**：功能最贴文档，但新增 1–2 个容器与第二套运行时，且要处理 Mem0 的 SQLite 历史问题。**不推荐在当前服务器上做。**
+**不变量**：MySQL 权威、Qdrant 可重建、Girlfriend 只走 REST、不跨库直连、降级可用。
 
 ---
 
-## 1. 阶段划分（建议）
+## 1. 阶段划分
 
-### P1 — 记忆域模型与库表（不接外部服务）
+### P1 — 契约与骨架（不接 Mem0）
 
-| 任务 | 产出 |
-|---|---|
-| 正式库表设计（补 `MEMORY_DATABASE.md`） | `memory_versions` / `memory_evidence` / `memory_reviews` / `memory_outbox`；`memories` 加 `scope_id`、`category` |
-| Flyway `V5__memory_domain.sql` | 向后兼容（只加列/加表，不改旧列） |
-| `MemoryService` 扩展 | 版本化写入、证据关联、时间线读取（接口先行） |
-| 单元测试 | 版本冲突、证据链、软删同步 |
+| 任务 | 产出 | 验收 |
+|---|---|---|
+| 库表设计 | `docs/integration/memory-schema.md`（补上缺失的 DATABASE 设计） | 覆盖 versions / evidence / reviews / outbox / scope |
+| Flyway 迁移 | `V5__memory_domain.sql`（只加表/列） | 生产库备份后执行成功，旧功能回归 |
+| memory-service 骨架 | FastAPI + `/health` + 只读接口（search/get/timeline 返回空实现） | 容器可启动、健康检查 200 |
+| Girlfriend 客户端 | `MemoryClient` 接口 + HTTP 实现 + **超时/失败降级** | memory-service 停掉时聊天照常 |
+| Compose | 新服务 + Qdrant（`mem_limit`、日志轮转、仅内网） | `docker compose up` 成功 |
 
-**停止点**：迁移可在生产库上执行（先备份），旧功能回归通过。
+**停止点**：Girlfriend 能连上 memory-service 并降级；**不接 Mem0、不做向量**。
 
-### P2 — 检索与向量（需先定 G3）
+### P2 — Mem0 + Qdrant 打通
 
 | 任务 | 说明 |
 |---|---|
-| `EmbeddingProvider` 接口 + 一个实现 | 第三方 API 或本地小模型（二选一，需决策） |
-| Qdrant 容器（可选） | 若上向量，加 compose 服务 + 内存上限 + 重建脚本 |
-| `MemoryRetriever` 双通道 | 关键词（现有）+ 语义（新），语义失败回退关键词 |
-| 一致性 | outbox 表 + 重放任务；Qdrant 可从 MySQL 全量重建 |
+| Mem0 适配层 | 在 memory-service 内包一层 `Mem0Adapter`，禁用其 SQLite 历史（改用 MySQL 或关闭 history） |
+| Qdrant collection | 维度由 embedding 决定；先建 collection 再做写入 |
+| 写入链路 | MySQL 写入 → outbox → 向量化 → Qdrant，失败可重放 |
+| 重建脚本 | 从 MySQL 全量重建 Qdrant 并校验条数 |
 
-**停止点**：断网/停 Qdrant 时聊天仍可用；重建索引后检索结果一致。
+**停止点**：删 Qdrant 数据后能重建且检索一致；断 Qdrant 时回退关键词检索。
 
-### P3 — 抽取升级与工具层
-
-| 任务 | 说明 |
-|---|---|
-| 抽取改为模型驱动 | 复用现有 LLM 客户端；规则作为兜底 |
-| 去重与冲突检测 | 语义相似度阈值 + 人工审核 |
-| 工具层 | 先定义 `search_memory` / `propose_memory` / `get_memory_timeline` 等接口与权限校验；是否能接 function calling 取决于 LLM 支持 |
-| 管理端 | 版本历史、证据、时间线页面 |
-
-### P4 — 迁移与验收
+### P3 — Embedding 与抽取升级
 
 | 任务 | 说明 |
 |---|---|
-| 存量记忆迁移 | 现有 0 条（已清空），实际只需保证表结构兼容 |
-| 验收对照 | 按 `MEMORY_ACCEPTANCE.txt` 17 章逐项跑 |
-| 文档更新 | 回填 `MEMORY_DATABASE.md`、修正 Java 版本、文件名 |
+| BGE-M3 部署 | **需先定形态**（ONNX int8 / 小模型 / 外部 API，见 decision-record §4） |
+| 抽取换模型 | memory-service 内用模型抽取，规则兜底 |
+| 语义去重 | 相似度阈值 + 人工审核队列 |
+| 管理端 | 版本历史 / 证据 / 时间线页面 |
 
----
+### P4 — 工具层与验收
 
-## 2. 风险与对策
-
-| 风险 | 对策 |
+| 任务 | 说明 |
 |---|---|
-| 迁移破坏现有数据 | 只加表/加列；上线前全量备份并做恢复演练（已有脚本） |
-| 内存不足导致邮件服务受影响 | 新组件设 `mem_limit`；先观察 24h 再加下一个 |
-| embedding 成本不可控 | 只对"已批准记忆"做向量化，候选不向量化 |
-| Mem0 版本陷阱 | 若走 B 路线，先做最小 PoC（登录+一次 add/search）再集成 |
+| 工具接口 | `search_memory` / `propose_memory` / `get_memory` / `get_memory_timeline` / `submit_memory_feedback` / `delete_memory` |
+| 工具安全 | 用户/scope/会话由服务端注入，**不信任模型传入** |
+| 验收 | 按 `MEMORY_ACCEPTANCE.txt` 逐章对照 |
 
 ---
 
-## 3. 进入 P1 的前置条件
+## 2. 内存预算（必须遵守）
 
-- [ ] **G1** 进程边界拍板（嵌入式 vs 独立服务）
-- [ ] **G2** Mem0 用/不用拍板
-- [ ] **G3** Embedding Provider 选型拍板
-- [ ] 补写 `MEMORY_DATABASE.md`（现有文件是副本）
-- [ ] 确认 Java 基线以 25 为准（文档更新）
+| 组件 | 上限建议 | 备注 |
+|---|---|---|
+| memory-service（Mem0+FastAPI） | 400 MB | 不含模型 |
+| Qdrant | 200 MB | 单机小数据量 |
+| embedding（BGE-M3 int8） | 800 MB | 若换小模型则 200 MB |
+| **合计** | **1.4 GB**（BGE-M3）/ **0.8 GB**（小模型） | 宿主可用 1.88 GB，swap 已用 463 MB |
 
-**以上 5 项未完成前，P1 不具备开工条件。**
+> P1 阶段只上 memory-service + Qdrant（约 600 MB），embedding 留到 P3 —— 这样能先验证链路、再决定模型。
+
+---
+
+## 3. 主要风险
+
+| 风险 | 影响 | 对策 |
+|---|---|---|
+| BGE-M3 内存挤压 Mailu | 邮件服务 OOM | P3 前做 24h 压测；优先小模型 |
+| Mem0 默认 SQLite 历史 | 违反"无未管理 SQLite" | 配置 MySQL history 或关闭；P2 验证 |
+| 双写不一致（MySQL/Qdrant） | 检索到已删记忆 | outbox + 定期对账脚本 |
+| 新容器扩大攻击面 | 安全 | 仅内网、无公网端口、非 root、限资源 |
+| 2 vCPU 上 embedding 慢 | 回复变慢 | 异步向量化，不阻塞回复 |
+
+---
+
+## 4. 进入 P1 的前置条件
+
+- [x] G1 进程边界：独立服务
+- [x] G2 Mem0：使用 sidecar
+- [ ] **G3 embedding 形态**：需在 P3 前定（不阻塞 P1）
+- [ ] 补写 memory-schema 设计（P1 第一件事）
+- [ ] 确认 memory-service 写入哪个库（同实例新库 `girlfriend_memory` 还是新表）—— P1 决策
