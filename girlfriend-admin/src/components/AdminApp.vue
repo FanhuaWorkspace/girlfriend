@@ -501,7 +501,36 @@ watch(view, (v) => {
           <span>{{ label }}</span>
         </button>
       </nav>
-      <div class="waves" aria-hidden="true">
+      <div class="silhouette" aria-hidden="true">
+        <svg viewBox="0 0 200 420" preserveAspectRatio="xMidYMax meet">
+          <defs>
+            <linearGradient id="furinaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#5fd3e8" stop-opacity=".85" />
+              <stop offset="60%" stop-color="#4a8dff" stop-opacity=".55" />
+              <stop offset="100%" stop-color="#f2c879" stop-opacity=".35" />
+            </linearGradient>
+          </defs>
+          <g fill="url(#furinaGrad)">
+            <path d="M62 30h76v42c0 8-17 14-38 14s-38-6-38-14z" />
+            <ellipse cx="100" cy="78" rx="56" ry="11" />
+            <path d="M70 70c8 4 50 4 60 0l-4 12c-12 4-40 4-52 0z" />
+            <ellipse cx="100" cy="108" rx="30" ry="32" />
+            <path d="M70 100c-14 26-16 58-8 84 6-30 12-52 22-64zM130 100c14 26 16 58 8 84-6-30-12-52-22-64z" />
+            <rect x="92" y="134" width="16" height="14" rx="4" />
+            <path d="M100 146c-30 4-52 22-60 54l-12 108h26l10-86 6 86h60l6-86 10 86h26L160 200c-8-32-30-50-60-54z" />
+            <rect x="76" y="300" width="16" height="86" rx="6" />
+            <rect x="108" y="300" width="16" height="86" rx="6" />
+            <ellipse cx="82" cy="392" rx="16" ry="7" />
+            <ellipse cx="118" cy="392" rx="16" ry="7" />
+            <path d="M100 152l-14 40 14 26 14-26z" opacity=".55" />
+          </g>
+          <g stroke="#f2c879" stroke-opacity=".35" stroke-width="1.4" fill="none">
+            <path d="M70 78c10 6 50 6 60 0" />
+            <path d="M100 218v52" />
+            <circle cx="100" cy="108" r="30" stroke-opacity=".18" />
+          </g>
+        </svg>
+      </div>      <div class="waves" aria-hidden="true">
         <svg viewBox="0 0 240 60" preserveAspectRatio="none">
           <path class="wave wave-a" d="M0,32 C40,12 80,12 120,32 C160,52 200,52 240,32 L240,60 L0,60 Z" />
           <path class="wave wave-b" d="M0,40 C50,22 90,22 120,40 C150,58 200,50 240,40 L240,60 L0,60 Z" />
@@ -924,7 +953,7 @@ body {
 }
 .nav-icon { width: 17px; height: 17px; flex: 0 0 auto; opacity: .9; }
 
-.who { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-soft);
+.who { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border-soft);
   display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .who-name { font-size: 11.5px; color: var(--muted); }
 .logout {
@@ -1216,6 +1245,47 @@ body::after {
 
 /* 气泡更少更淡（数量已由模板控制） */
 .bubbles span { width: 7px; height: 7px; border-color: rgba(95, 211, 232, .16); }
+
+/* ═══════════════ 布局微调 + 剪影 ═══════════════ */
+
+/* 1) 导航图标往里收 */
+.side { position: relative; border-right: 0; }
+.side nav { padding-left: 6px; }
+.side nav button { padding: 9px 12px 9px 20px; }
+.side nav button.active::before { left: 6px; }
+.brand { padding-left: 6px; }
+
+/* 2) 侧栏与主内容的分割线改为上下一段，不再通到底 */
+.side::after {
+  content: ''; position: absolute; right: 0; top: 7%; bottom: 7%; width: 1px;
+  background: linear-gradient(180deg,
+    transparent,
+    rgba(95, 211, 232, .22) 18%,
+    rgba(242, 200, 121, .16) 82%,
+    transparent);
+  pointer-events: none;
+}
+
+/* 3) 芙宁娜剪影：贴侧栏底部，水金渐变，微微呼吸 */
+.silhouette {
+  position: relative;
+  height: 220px;
+  margin: auto auto -6px;
+  width: 150px;
+  opacity: .16;
+  pointer-events: none;
+  filter: drop-shadow(0 0 24px rgba(95, 211, 232, .28));
+  animation: silhouetteBreath 9s ease-in-out infinite;
+}
+.silhouette svg { width: 100%; height: 100%; display: block; }
+@keyframes silhouetteBreath {
+  0%, 100% { opacity: .12; }
+  50% { opacity: .22; }
+}
+
+/* 水波在剪影下面，收窄一点避免压住人像 */
+.waves { height: 58px; margin-top: 0; }
+@media (max-width: 900px) { .silhouette { display: none; } }
 </style>
 
 
