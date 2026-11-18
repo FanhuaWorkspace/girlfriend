@@ -117,9 +117,14 @@ services:
       MEMORY_OUTBOX_ENABLED: "true"
       MEMORY_OUTBOX_INTERVAL_SECONDS: "10"
       MEMORY_MEM0_POC: ${MEMORY_MEM0_POC:-false}
+      MEMORY_MEM0_ENABLED: ${MEMORY_MEM0_ENABLED:-true}
+      MEMORY_MODEL_DIR: /data/models/bge-small-zh-v1.5
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
       TZ: UTC
     volumes:
-      - ./data/memory/models:/data/models
+      - ./data/memory:/data
     mem_limit: 450m
     logging:
       driver: json-file

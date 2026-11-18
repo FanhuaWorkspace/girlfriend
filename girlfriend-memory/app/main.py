@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import db, embedding, outbox, qdrant_store
+from . import db, embedding, mem0_adapter, outbox, qdrant_store
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -59,7 +59,7 @@ def health() -> dict:
         "points": qdrant_store.count(),
         "outboxPending": outbox.pending_count() if db.ping() else -1,
         "outboxEnabled": settings.outbox_enabled,
-        "mem0Poc": settings.mem0_poc_enabled,
+        "mem0": mem0_adapter.status(),
     }
 
 
@@ -296,21 +296,67 @@ def mem0_poc() -> dict:
     """Mem0 兼容性 PoC：add / search / delete 各一次，返回真实结果或错误。"""
     if not settings.mem0_poc_enabled:
         raise HTTPException(status_code=404, detail="mem0 poc disabled")
-    try:
-        from mem0 import Memory
+    return _mem0_roundtrip("poc-user", "用户正在学习 Rust", "他在学什么")
 
-        config = {
-            "vector_store": {
-                "provider": "qdrant",
-                "config": {"collection_name": "mem0_poc", "host": "qdrant", "port": 6333,
-                           "embedding_model_dims": settings.embedding_dims},
-            },
-            "history_store": {"provider": "memory"},
-        }
-        memory = Memory.from_config(config)
-        added = memory.add("用户正在学习 Rust", user_id="poc-user")
-        found = memory.search("他在学什么", user_id="poc-user")
-        memory.delete_all(user_id="poc-user")
-        return {"ok": True, "added": added, "search": found}
+
+class Mem0AddRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    user_id: str = "default"
+
+
+class Mem0SearchRequest(BaseModel):
+    query: str
+    user_id: str = "default"
+    limit: int = 5
+
+
+class Mem0DeleteRequest(BaseModel):
+    user_id: str = "default"
+    memory_id: str | None = None
+
+
+def _require_mem0():
+    if not settings.mem0_enabled:
+        raise HTTPException(status_code=404, detail="mem0 disabled")
+    try:
+        return mem0_adapter.memory()
     except Exception as exc:
-        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        raise HTTPException(status_code=503, detail=f"mem0 init failed: {exc}")
+
+
+def _mem0_roundtrip(user_id: str, text: str, query: str) -> dict:
+    memory = _require_mem0()
+    added = memory.add(text, user_id=user_id)
+    found = memory.search(query, user_id=user_id)
+    memory.delete_all(user_id=user_id)
+    return {"ok": True, "added": added, "search": found}
+
+
+@app.get("/v1/mem0/status", dependencies=[Depends(require_token)])
+def mem0_status() -> dict:
+    return mem0_adapter.status()
+
+
+@app.post("/v1/mem0/add", dependencies=[Depends(require_token)])
+def mem0_add(payload: Mem0AddRequest) -> dict:
+    memory = _require_mem0()
+    result = memory.add(payload.text, user_id=payload.user_id)
+    return {"ok": True, "result": result}
+
+
+@app.post("/v1/mem0/search", dependencies=[Depends(require_token)])
+def mem0_search(payload: Mem0SearchRequest) -> dict:
+    memory = _require_mem0()
+    result = memory.search(payload.query, user_id=payload.user_id, limit=payload.limit)
+    return {"ok": True, "result": result}
+
+
+@app.post("/v1/mem0/delete", dependencies=[Depends(require_token)])
+def mem0_delete(payload: Mem0DeleteRequest) -> dict:
+    memory = _require_mem0()
+    if payload.memory_id:
+        memory.delete(payload.memory_id)
+    else:
+        memory.delete_all(user_id=payload.user_id)
+    return {"ok": True}
+

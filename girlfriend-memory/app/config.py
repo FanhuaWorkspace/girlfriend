@@ -26,6 +26,7 @@ class Settings:
     outbox_interval: int = _int("MEMORY_OUTBOX_INTERVAL_SECONDS", 10)
     max_batch: int = _int("MEMORY_OUTBOX_BATCH", 20)
     mem0_poc_enabled: bool = os.environ.get("MEMORY_MEM0_POC", "false").lower() == "true"
+    mem0_enabled: bool = os.environ.get("MEMORY_MEM0_ENABLED", "false").lower() == "true"
 
 
 settings = Settings()
