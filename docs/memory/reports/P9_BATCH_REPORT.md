@@ -94,3 +94,34 @@ memory-service: mysql UP / qdrant UP / 死信 0
 2. **Mem0 历史**（第 3 项）：直接关闭（丢 Mem0 内部历史、我们权威库不受影响）还是迁 MySQL（工作量大）？我建议关闭。
 
 其余第二批我会继续推进。
+
+---
+
+# 第二批（2026-11-18 晚）
+
+| 项 | 结果 |
+|---|---|
+| 决策 | 规划模型继续 `deepseek-flash`；Mem0 历史**丢弃** |
+| Mem0 历史 | 改为 `/tmp/mem0-history.db`（容器内临时目录，重启即消失，不进备份） |
+| 模拟真人打字 | 新增 `HumanTyping`：先置"正在输入"，再按字数延迟发送 |
+| 打字状态 | NapCat 支持 `set_input_status`（实测 retcode 0，约 0.1 s）；客户端用 300ms 短超时，失败静默 |
+| 参数 | `base-ms=600`、`per-char-ms=35`、`max-ms=6000`，可用 env 覆盖 |
+
+## 实测延迟（对照实验）
+
+| 配置 | 总耗时 | LLM 耗时 |
+|---|---|---|
+| humanize 关闭 | 3.52 s | 1.39 s |
+| humanize 打开 | 4.53 s | 1.78 s |
+
+结论：模拟打字净增 **约 0.6–1.0 s**（= 600ms 基础 + 字数 × 35ms）。
+
+## 新增/修改
+
+- `gateway/HumanTyping.java`（新）
+- `gateway/MessagingGateway.java` 增加默认 `typing()`
+- `gateway/OneBotGateway.java` 实现 `typing()`（独立短超时客户端）
+- `gateway/GatewayOrchestrator.java` 发送前调用模拟
+- `application.yml` / compose 增加 `APP_HUMANIZE_*`
+- `girlfriend-memory/app/mem0_adapter.py` 历史改 ephemeral
+- 测试：Java **138 passed**（新增 4 个 HumanTyping 用例）

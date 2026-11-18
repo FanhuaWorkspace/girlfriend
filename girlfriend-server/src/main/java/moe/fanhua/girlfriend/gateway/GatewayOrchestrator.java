@@ -19,13 +19,16 @@ public class GatewayOrchestrator {
 
     private final ConversationService conversationService;
     private final MessagingGateway gateway;
+    private final HumanTyping humanTyping;
     private final MessageRepository messageRepository;
 
     public GatewayOrchestrator(ConversationService conversationService,
                                MessagingGateway gateway,
+                               HumanTyping humanTyping,
                                MessageRepository messageRepository) {
         this.conversationService = conversationService;
         this.gateway = gateway;
+        this.humanTyping = humanTyping;
         this.messageRepository = messageRepository;
     }
 
@@ -34,6 +37,7 @@ public class GatewayOrchestrator {
         if (result.duplicate() || result.reply() == null || result.reply().isBlank()) {
             return result;
         }
+        humanTyping.simulate(gateway, message, result.reply());
         SendResult sendResult = gateway.send(
                 new OutboundMessage(message.channel(), message.senderId(), result.reply()));
         if (result.assistantMessageId() != null) {
@@ -53,3 +57,4 @@ public class GatewayOrchestrator {
         return result;
     }
 }
+

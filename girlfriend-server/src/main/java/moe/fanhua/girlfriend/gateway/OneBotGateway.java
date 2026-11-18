@@ -74,6 +74,40 @@ public class OneBotGateway implements MessagingGateway {
         }
     }
 
+    /**
+     * NapCat 扩展接口：把会话标记为"正在输入"（event_type=1）。
+     * 协议端不支持时静默失败，不影响正常发送。
+     */
+    @Override
+    public boolean typing(String recipientId) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("user_id", Long.parseLong(recipientId));
+            body.put("event_type", 1);
+
+            // 独立短超时客户端：协议端不支持该接口时不能拖慢发送
+            JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+                    HttpClient.newBuilder().connectTimeout(Duration.ofMillis(200)).build());
+            factory.setReadTimeout(Duration.ofMillis(300));
+            RestClient.Builder builder = RestClient.builder().requestFactory(factory).baseUrl(baseUrl);
+            if (token != null && !token.isBlank()) {
+                builder.defaultHeader("Authorization", "Bearer " + token);
+            }
+
+            Map<String, Object> response = builder.build().post()
+                    .uri("/set_input_status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(MAP_TYPE);
+            Object retcode = response == null ? null : response.get("retcode");
+            return retcode instanceof Number n && n.intValue() == 0;
+        } catch (RuntimeException ex) {
+            log.debug("onebot typing failed to={} error={}", recipientId, ex.getMessage());
+            return false;
+        }
+    }
+
     @Override
     public GatewayStatus status() {
         Instant last = lastEventAt;

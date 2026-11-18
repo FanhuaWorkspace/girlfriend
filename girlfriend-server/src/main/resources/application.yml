@@ -97,3 +97,10 @@ app:
     # P6：记忆工具调用（DeepSeek function calling）。默认关闭，灰度开启。
     enabled: ${APP_TOOLS_ENABLED:false}
     intent-keywords: ${APP_TOOLS_INTENT_KEYWORDS:}
+  humanize:
+    # 模拟真人打字：先置"输入中"，再按回复字数延迟发送
+    enabled: ${APP_HUMANIZE_ENABLED:true}
+    base-ms: ${APP_HUMANIZE_BASE_MS:600}
+    per-char-ms: ${APP_HUMANIZE_PER_CHAR_MS:35}
+    max-ms: ${APP_HUMANIZE_MAX_MS:6000}
+    typing-status: ${APP_HUMANIZE_TYPING:true}

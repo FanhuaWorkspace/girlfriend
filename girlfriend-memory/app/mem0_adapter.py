@@ -16,7 +16,13 @@ _memory = None
 _error: str | None = None
 
 COLLECTION = os.environ.get("MEM0_COLLECTION", "mem0_memories")
-HISTORY_PATH = os.environ.get("MEM0_HISTORY_PATH", "/data/mem0/history.db")
+# 历史策略：ephemeral = 丢弃（放容器 /tmp，重启即消失）；persistent = 落受管卷
+HISTORY_MODE = os.environ.get("MEM0_HISTORY_MODE", "ephemeral").lower()
+HISTORY_PATH = (
+    "/tmp/mem0-history.db"
+    if HISTORY_MODE == "ephemeral"
+    else os.environ.get("MEM0_HISTORY_PATH", "/data/mem0/history.db")
+)
 
 
 class LocalOnnxEmbedding(EmbeddingBase):
@@ -69,6 +75,13 @@ def _build():
         raise RuntimeError("缺少 LLM_API_KEY，无法初始化 Mem0 的 LLM")
 
     os.makedirs(os.path.dirname(HISTORY_PATH), exist_ok=True)
+    if HISTORY_MODE == "ephemeral":
+        # 丢弃策略：启动时清掉上次残留
+        for suffix in ("", "-shm", "-wal"):
+            try:
+                os.remove(HISTORY_PATH + suffix)
+            except FileNotFoundError:
+                pass
 
     config = {
         "llm": {
@@ -130,5 +143,6 @@ def status() -> dict:
         "ready": _memory is not None,
         "error": _error,
     }
+
 
 

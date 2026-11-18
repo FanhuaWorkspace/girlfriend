@@ -29,7 +29,8 @@ class GatewayOrchestratorTest {
         conversationService = mock(ConversationService.class);
         gateway = mock(MessagingGateway.class);
         messageRepository = mock(MessageRepository.class);
-        orchestrator = new GatewayOrchestrator(conversationService, gateway, messageRepository);
+        orchestrator = new GatewayOrchestrator(conversationService, gateway,
+                new HumanTyping(false, 0, 0, 0, false), messageRepository);
     }
 
     private InboundMessage message() {
