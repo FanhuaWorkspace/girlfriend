@@ -104,3 +104,18 @@ async def worker() -> None:
 def pending_count() -> int:
     rows = db.query("SELECT COUNT(*) AS c FROM memory_outbox WHERE status='pending'")
     return int(rows[0]["c"]) if rows else 0
+
+
+def dead_count() -> int:
+    try:
+        rows = db.query("SELECT COUNT(*) AS c FROM memory_outbox WHERE status='dead'")
+        return int(rows[0]["c"]) if rows else 0
+    except Exception:
+        return -1
+
+
+def retry_dead() -> int:
+    return db.execute(
+        "UPDATE memory_outbox SET status='pending', retry_count=0, next_retry_at=NULL "
+        "WHERE status='dead'"
+    )

@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import db, embedding, mem0_adapter, outbox, qdrant_store
+from . import core, db, embedding, extract, mem0_adapter, outbox, qdrant_store
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -58,6 +58,7 @@ def health() -> dict:
         "collection": settings.collection,
         "points": qdrant_store.count(),
         "outboxPending": outbox.pending_count() if db.ping() else -1,
+        "outboxDead": outbox.dead_count() if db.ping() else -1,
         "outboxEnabled": settings.outbox_enabled,
         "mem0": mem0_adapter.status(),
     }
@@ -89,6 +90,21 @@ class FeedbackRequest(BaseModel):
 
 class ReviewRequest(BaseModel):
     reason: str | None = None
+
+
+class ExtractRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    conversation_id: str | None = None
+    message_id: int | None = None
+    category: str = "FACT"
+    # mem0 的 user_id：我们用 scope 复用之，保持用户隔离
+    user_id: str | None = None
+
+
+class UpdateMemoryRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+    expected_version: int
+    change_reason: str | None = None
 
 
 # ---------------------------------------------------------------- queries
@@ -153,6 +169,69 @@ def search(payload: SearchRequest, x_scope_id: str = Header(alias="X-Scope-Id"))
     return {"items": items, "count": len(items)}
 
 
+@app.post("/v1/memories/extract", dependencies=[Depends(require_token)])
+def extract_memories(payload: ExtractRequest, x_scope_id: str = Header(alias="X-Scope-Id"),
+                     x_owner_id: int = Header(alias="X-Owner-Id", default=0)) -> dict:
+    """对话文本 → Mem0 抽取 → 去重判定 → 落库为候选（pending_review）。"""
+    if not settings.mem0_enabled:
+        raise HTTPException(status_code=404, detail="mem0 disabled")
+    try:
+        facts = extract.extract_facts(payload.text, payload.user_id or x_scope_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"extraction failed: {exc}")
+
+    results = extract.persist_candidates(
+        facts,
+        scope_id=x_scope_id,
+        owner_id=x_owner_id,
+        conversation_id=payload.conversation_id,
+        message_id=payload.message_id,
+        category=payload.category,
+    )
+    return {
+        "extracted": len(facts),
+        "stored": sum(1 for r in results if r["publicId"]),
+        "skippedDuplicates": sum(1 for r in results if r["verdict"] == "DUPLICATE"),
+        "candidates": results,
+    }
+
+
+@app.put("/v1/memories/{public_id}", dependencies=[Depends(require_token)])
+def update_memory(public_id: str, payload: UpdateMemoryRequest,
+                  x_reviewer: str = Header(alias="X-Reviewer", default="admin")) -> dict:
+    """更新记忆内容：乐观锁校验 + 新版本行 + 重新进入待审核。"""
+    record = find_record(public_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="memory not found")
+    try:
+        core.check_version(payload.expected_version, int(record["current_version"]))
+    except core.VersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+    next_version = int(record["current_version"]) + 1
+    db.execute(
+        "UPDATE memory_records SET content=%s, status='pending_review', current_version=%s, "
+        "lock_version=lock_version+1 WHERE id=%s AND current_version=%s",
+        (payload.content, next_version, record["id"], payload.expected_version),
+    )
+    db.insert_returning_id(
+        """
+        INSERT INTO memory_versions
+            (memory_id, version_number, content, category, change_type, change_reason,
+             actor_type, actor_id, approval_status)
+        VALUES (%s, %s, %s, %s, 'update', %s, 'human', %s, 'pending_review')
+        """,
+        (record["id"], next_version, payload.content, record["category"],
+         payload.change_reason, x_reviewer),
+    )
+    return {"publicId": public_id, "version": next_version, "status": "pending_review"}
+
+
+@app.post("/v1/outbox/retry-dead", dependencies=[Depends(require_token)])
+def retry_dead_events() -> dict:
+    return {"retried": outbox.retry_dead()}
+
+
 @app.get("/v1/memories/{public_id}", dependencies=[Depends(require_token)])
 def get_memory(public_id: str) -> dict:
     record = find_record(public_id)
@@ -211,6 +290,23 @@ def propose(payload: ProposeRequest, x_scope_id: str = Header(alias="X-Scope-Id"
             (record_id, payload.conversation_id, payload.message_id, payload.source_type,
              (payload.evidence_excerpt or payload.content)[:500]),
         )
+    # 候选也入向量（pending），便于后续去重命中；检索仍只返回 approved
+    try:
+        vector = embedding.embed(payload.content)
+        qdrant_store.upsert(
+            record_id,
+            vector,
+            {
+                "memory_id": record_id,
+                "scope_id": x_scope_id,
+                "owner_id": x_owner_id,
+                "category": payload.category.upper(),
+                "version": 1,
+                "status": "pending_review",
+            },
+        )
+    except Exception as exc:
+        log.warning("index pending failed: %s", exc)
     return {"publicId": public_id, "status": "pending_review"}
 
 
@@ -256,6 +352,8 @@ def reject(public_id: str, payload: ReviewRequest, x_reviewer: str = Header(alia
         "VALUES (%s, %s, %s, 'reject', %s)",
         (record["id"], record["current_version"], x_reviewer, payload.reason),
     )
+    # 拒绝：把候选向量从索引里清掉
+    enqueue("delete", record, "rejected")
     return {"publicId": public_id, "status": "rejected"}
 
 
@@ -359,4 +457,5 @@ def mem0_delete(payload: Mem0DeleteRequest) -> dict:
     else:
         memory.delete_all(user_id=payload.user_id)
     return {"ok": True}
+
 

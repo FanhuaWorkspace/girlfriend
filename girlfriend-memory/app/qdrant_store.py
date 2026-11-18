@@ -35,11 +35,11 @@ def delete(point_id: int) -> None:
     client().delete(collection_name=settings.collection, points_selector=[point_id], wait=True)
 
 
-def search(vector: list[float], scope_id: str, limit: int = 5, category: str | None = None):
-    conditions = [
-        FieldCondition(key="scope_id", match=MatchValue(value=scope_id)),
-        FieldCondition(key="status", match=MatchValue(value="approved")),
-    ]
+def search(vector: list[float], scope_id: str, limit: int = 5, category: str | None = None,
+           status: str | None = "approved"):
+    conditions = [FieldCondition(key="scope_id", match=MatchValue(value=scope_id))]
+    if status:
+        conditions.append(FieldCondition(key="status", match=MatchValue(value=status)))
     if category:
         conditions.append(FieldCondition(key="category", match=MatchValue(value=category)))
     return client().search(
