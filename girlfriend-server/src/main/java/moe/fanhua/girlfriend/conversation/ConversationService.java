@@ -251,7 +251,8 @@ public class ConversationService {
             log.warn("conversation degraded conversationId={} code={}", conversation.getId(), ex.errorCode());
         }
 
-        String finalReply = reply;
+        // 入库时把分条标记还原成换行，上下文里读起来自然
+        String finalReply = reply == null ? null : reply.replace("|||", "\n");
         String finalMetadata = metadata;
         Long assistantMessageId = tx.execute(status -> {
             MessageEntity saved = messageRepository.save(
@@ -386,6 +387,7 @@ public class ConversationService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 26);
     }
 }
+
 
 
 
