@@ -2,7 +2,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 const API = '/gf/api/v1';
-const assetBase = (import.meta.env && import.meta.env.BASE_URL) || '/gf/admin/';
+function wallpaperUrl() {
+  // 按当前页面地址解析，避免部署路径变化导致 404
+  const base = typeof window !== 'undefined' ? new URL('./', window.location.href).href : '/gf/admin/';
+  return `url("${base}wallpaper.jpg")`;
+}
 const token = ref(localStorage.getItem('gf_token') || '');
 const username = ref(localStorage.getItem('gf_user') || '');
 const view = ref((location.hash || '#/overview').replace('#/', ''));
@@ -485,7 +489,7 @@ watch(view, (v) => {
 
 <template>
   <div class="shell">
-    <div class="wallpaper" :style="{ backgroundImage: 'url(' + assetBase + 'wallpaper.jpg)' }" aria-hidden="true"></div>
+    <div class="wallpaper" :style="{ backgroundImage: wallpaperUrl() }" aria-hidden="true"></div>
     <aside v-if="token" class="side">
       <div class="brand"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2s6.2 6.6 6.2 10.6a6.2 6.2 0 0 1-12.4 0C5.8 9.8 12 3.2 12 3.2z"/><path d="M9.6 13.6a2.6 2.6 0 0 0 2.6 2.6"/></svg></span><span class="brand-text">Project Girlfriend<span class="brand-sub">FURINA · 记忆控制台</span></span></div>
       <div class="ornament"><span class="orn-line"></span><span class="orn-gem">✦</span><span class="orn-line"></span></div>
@@ -1260,6 +1264,32 @@ body::after {
 .side {
   background: linear-gradient(180deg, rgba(6, 12, 22, .70) 0%, rgba(10, 21, 38, .80) 100%);
   backdrop-filter: blur(8px) saturate(1.15);
+}
+
+/* ═══════════════ 顶栏通栏 + 壁纸层级修正 ═══════════════ */
+
+/* 1) 主区域不再限宽，顶栏背景/分隔线可以铺到最右；
+      内容仍限制在 1080px，避免卡片过宽 */
+.main { max-width: none; }
+.main > section,
+.main > .banner,
+.main > .loading { max-width: 1080px; }
+
+.topbar { margin: 0; padding-right: 0; }
+
+/* 2) 壁纸层：放到内容之下（负层级），避免盖住文字 */
+.wallpaper {
+  z-index: -1;
+  background-image: url('/gf/admin/wallpaper.jpg'); /* 兜底，运行时内联样式会覆盖 */
+  opacity: 1;
+}
+.shell { isolation: isolate; }
+
+/* 3) 遮罩再轻一点，且只在文字附近压暗 */
+.wallpaper::after {
+  background:
+    linear-gradient(180deg, rgba(5, 10, 20, .04) 0%, rgba(5, 10, 20, .12) 60%, rgba(5, 10, 20, .34) 100%),
+    linear-gradient(90deg, rgba(5, 10, 20, .30) 0%, rgba(5, 10, 20, 0) 40%, rgba(5, 10, 20, .05) 100%);
 }
 </style>
 
