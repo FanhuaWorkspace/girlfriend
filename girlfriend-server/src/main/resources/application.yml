@@ -98,9 +98,12 @@ app:
     enabled: ${APP_TOOLS_ENABLED:false}
     intent-keywords: ${APP_TOOLS_INTENT_KEYWORDS:}
   humanize:
-    # 模拟真人打字：先置"输入中"，再按回复字数延迟发送
+    # 模拟真人打字：先置"输入中"，再按回复字数延迟发送（约 120 字/分钟）
     enabled: ${APP_HUMANIZE_ENABLED:true}
-    base-ms: ${APP_HUMANIZE_BASE_MS:600}
-    per-char-ms: ${APP_HUMANIZE_PER_CHAR_MS:35}
-    max-ms: ${APP_HUMANIZE_MAX_MS:6000}
+    base-ms: ${APP_HUMANIZE_BASE_MS:700}
+    per-char-ms: ${APP_HUMANIZE_PER_CHAR_MS:250}
+    punctuation-pause-ms: ${APP_HUMANIZE_PUNCT_MS:250}
+    jitter: ${APP_HUMANIZE_JITTER:0.3}
+    max-ms: ${APP_HUMANIZE_MAX_MS:12000}
     typing-status: ${APP_HUMANIZE_TYPING:true}
+

@@ -107,14 +107,22 @@ memory-service: mysql UP / qdrant UP / 死信 0
 | 打字状态 | NapCat 支持 `set_input_status`（实测 retcode 0，约 0.1 s）；客户端用 300ms 短超时，失败静默 |
 | 参数 | `base-ms=600`、`per-char-ms=35`、`max-ms=6000`，可用 env 覆盖 |
 
-## 实测延迟（对照实验）
+## 延迟参数演进
 
-| 配置 | 总耗时 | LLM 耗时 |
-|---|---|---|
-| humanize 关闭 | 3.52 s | 1.39 s |
-| humanize 打开 | 4.53 s | 1.78 s |
+| 版本 | 每字 | 28 字回复实测 | 说明 |
+|---|---|---|---|
+| 第一版 | 35 ms | ~4.5 s | 约 28 字/秒，明显是机器速度（被打回） |
+| 第二版 | 500 ms | ~22 s | 约 120 字/分钟，真实但太磨人 |
+| **当前** | **250 ms** | **~13 s** | 约 240 字/分钟，偏快的真人；封顶 12 s |
 
-结论：模拟打字净增 **约 0.6–1.0 s**（= 600ms 基础 + 字数 × 35ms）。
+当前参数：`base=700ms`、`per-char=250ms`、`标点停顿=250ms`、`抖动 ±30%`、`封顶 12s`。
+
+想更慢/更快直接改 `.env`：
+
+```bash
+APP_HUMANIZE_PER_CHAR_MS=500   # 很真实，长回复约 20s
+APP_HUMANIZE_PER_CHAR_MS=150   # 干脆利落，长回复约 10s
+```
 
 ## 新增/修改
 
@@ -125,3 +133,4 @@ memory-service: mysql UP / qdrant UP / 死信 0
 - `application.yml` / compose 增加 `APP_HUMANIZE_*`
 - `girlfriend-memory/app/mem0_adapter.py` 历史改 ephemeral
 - 测试：Java **138 passed**（新增 4 个 HumanTyping 用例）
+
