@@ -47,6 +47,7 @@ class CharacterDefinitionServiceTest {
         when(persona.getConfig()).thenReturn(JsonCodec.write(config));
         when(persona.getCurrentVersion()).thenReturn(1);
         when(personaRepository.findByPublicId("persona-public")).thenReturn(Optional.of(persona));
+        when(personaRepository.findByPublicIdForUpdate("persona-public")).thenReturn(Optional.of(persona));
         when(personaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         when(versionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

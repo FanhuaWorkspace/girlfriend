@@ -10,4 +10,9 @@ public interface PersonaRepository extends JpaRepository<PersonaEntity, Long> {
     Optional<PersonaEntity> findByPublicId(String publicId);
 
     List<PersonaEntity> findByEnabledTrueOrderByIdAsc();
+
+    /** 激活定义时串行化同一角色的并发写。 */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select p from PersonaEntity p where p.publicId = :publicId")
+    Optional<PersonaEntity> findByPublicIdForUpdate(@org.springframework.data.repository.query.Param("publicId") String publicId);
 }

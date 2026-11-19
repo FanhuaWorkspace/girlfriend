@@ -20,10 +20,13 @@ public class PersonaService {
 
     private final PersonaRepository repository;
     private final PersonaVersionRepository versionRepository;
+    private final moe.fanhua.girlfriend.persona.definition.DefinitionSyncService definitionSyncService;
 
-    public PersonaService(PersonaRepository repository, PersonaVersionRepository versionRepository) {
+    public PersonaService(PersonaRepository repository, PersonaVersionRepository versionRepository,
+                          moe.fanhua.girlfriend.persona.definition.DefinitionSyncService definitionSyncService) {
         this.repository = repository;
         this.versionRepository = versionRepository;
+        this.definitionSyncService = definitionSyncService;
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +59,7 @@ public class PersonaService {
         versionRepository.save(new PersonaVersionEntity(
                 entity.getId(), entity.getCurrentVersion(), json,
                 changeNote == null || changeNote.isBlank() ? "update" : changeNote));
+        definitionSyncService.recordActiveFromConfig(entity, json, "manual edit via PUT");
         log.info("persona updated publicId={} version={}", publicId, entity.getCurrentVersion());
         return toView(entity);
     }
@@ -70,6 +74,7 @@ public class PersonaService {
         repository.save(entity);
         versionRepository.save(new PersonaVersionEntity(
                 entity.getId(), entity.getCurrentVersion(), target.getConfig(), "rollback to v" + version));
+        definitionSyncService.recordActiveFromConfig(entity, target.getConfig(), "rollback to v" + version);
         return toView(entity);
     }
 

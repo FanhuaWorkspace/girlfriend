@@ -27,8 +27,16 @@ public class MarkdownDefinitionParser implements DefinitionParser {
         StringBuilder buffer = new StringBuilder();
         int order = 0;
 
+        boolean inFence = false;
         for (String line : lines) {
-            String heading = headingText(line);
+            String trimmedLine = line.strip();
+            if (trimmedLine.startsWith("```") || trimmedLine.startsWith("~~~")) {
+                inFence = !inFence;
+                buffer.append(line).append('\n');
+                continue;
+            }
+            // 代码块里的 # 不是标题
+            String heading = inFence ? null : headingText(line);
             if (heading != null) {
                 if (buffer.length() > 0 || currentTitle != null) {
                     sections.add(build(currentTitle, buffer.toString(), order++));

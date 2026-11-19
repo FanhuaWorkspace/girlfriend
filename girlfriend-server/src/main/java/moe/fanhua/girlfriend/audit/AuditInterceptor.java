@@ -33,7 +33,19 @@ public class AuditInterceptor implements HandlerInterceptor {
             return;
         }
         String result = ex == null ? "HTTP_" + response.getStatus() : "EXCEPTION";
-        auditService.record(method + " " + path, "API", path,
-                Map.of("query", String.valueOf(request.getQueryString())), result);
+        try {
+            // 列宽有限：截断；且审计失败绝不影响业务响应
+            auditService.record(truncate(method + " " + path, 200), "API", truncate(path, 200),
+                    Map.of("query", String.valueOf(request.getQueryString())), truncate(result, 32));
+        } catch (RuntimeException ignored) {
+            // 忽略审计异常
+        }
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 }

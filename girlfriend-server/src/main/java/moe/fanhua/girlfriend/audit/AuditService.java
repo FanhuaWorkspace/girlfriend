@@ -43,7 +43,7 @@ public class AuditService {
             if (detail != null) {
                 payload.putAll(detail);
             }
-            repository.save(AuditLogEntity.of(action, targetType, targetId,
+            repository.saveAndFlush(AuditLogEntity.of(action, targetType, targetId,
                     JsonCodec.write(payload), result));
         } catch (RuntimeException ex) {
             // 审计失败不回滚业务

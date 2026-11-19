@@ -146,7 +146,9 @@ public class CharacterDefinitionService {
 
     @Transactional
     public VersionDetail activate(String personaPublicId, String versionPublicId) {
-        PersonaEntity persona = findPersona(personaPublicId);
+        // 行锁串行化：并发激活同一角色时不会出现两个 ACTIVE
+        PersonaEntity persona = personaRepository.findByPublicIdForUpdate(personaPublicId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "角色不存在"));
         PersonaDefinitionVersionEntity target = versionRepository.findByPublicId(versionPublicId)
                 .filter(v -> v.getPersonaId().equals(persona.getId()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "定义版本不存在"));
