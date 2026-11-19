@@ -23,6 +23,9 @@ abstract class StructuredDefinitionParser implements DefinitionParser {
             String key = DefinitionSections.normalizeKey(title);
             String content = render(entry.getValue());
             boolean known = DefinitionSections.isRecognized(key);
+            if (!known) {
+                key = DefinitionSections.customKey(title);
+            }
             sections.add(new DefinitionSections.Section(key, title, content, order++, known));
         }
         return new DefinitionSections.Parsed(sections);

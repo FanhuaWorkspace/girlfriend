@@ -62,6 +62,20 @@ public final class DefinitionSections {
     }
 
     /**
+     * 未识别章节的唯一 key：custom:<标题>。
+     * 这样多个自定义章节不会塌缩成同一个 key，可逐条读取。
+     */
+    public static String customKey(String title) {
+        String cleaned = title == null ? "" : title.trim().replaceAll("[\\s#*:：]+", "_");
+        if (cleaned.isEmpty()) {
+            cleaned = "untitled";
+        }
+        if (cleaned.length() > 48) {
+            cleaned = cleaned.substring(0, 48);
+        }
+        return "custom:" + cleaned;
+    }
+    /**
      * 是否是真正被识别的标准章节。
      * 注意：custom 是「未识别内容」的容器，不算识别成功。
      */

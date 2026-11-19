@@ -15,12 +15,30 @@ import java.util.List;
 @Component
 public class PromptBuilder {
 
+    /** 已在 personaBlock 中体现的核心章节，不重复注入 */
+    private static final java.util.Set<String> CORE_KEYS = java.util.Set.of(
+            "identity", "personality", "background", "communication", "personality_parameters");
+
+    private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.persona.definition.CharacterDefinitionProvider> definitionProvider;
+    private final boolean injectionEnabled;
+    private final int maxDefinitionChars;
+
+    public PromptBuilder(
+            org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.persona.definition.CharacterDefinitionProvider> definitionProvider,
+            @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.enabled:true}") boolean injectionEnabled,
+            @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.max-chars:1200}") int maxDefinitionChars) {
+        this.definitionProvider = definitionProvider;
+        this.injectionEnabled = injectionEnabled;
+        this.maxDefinitionChars = maxDefinitionChars;
+    }
+
     public List<LlmMessage> build(PromptInput input) {
         List<LlmMessage> messages = new ArrayList<>();
         messages.add(LlmMessage.system(baseRules(input.persona().name())));
         messages.add(LlmMessage.system(personaBlock(input.persona())));
         messages.add(LlmMessage.system(styleBlock(input.persona())));
         messages.add(LlmMessage.system(boundaryBlock(input.persona())));
+        appendDefinition(messages, input);
         if (input.memories() != null && !input.memories().isEmpty()) {
             messages.add(LlmMessage.system(memoryBlock(input.memories())));
         }
@@ -35,6 +53,44 @@ public class PromptBuilder {
         }
         messages.add(LlmMessage.user(input.userText()));
         return messages;
+    }
+
+    /**
+     * 把角色定义里「未进入 PersonaConfig 的章节」（兴趣、外貌、价值观、自定义…）注入 Prompt。
+     * 核心章节已在 personaBlock 中，不重复；超出预算直接省略，避免挤占对话上下文。
+     */
+    private void appendDefinition(List<LlmMessage> messages, PromptInput input) {
+        String block = definitionBlock(input.personaPublicId());
+        if (block != null && !block.isBlank()) {
+            messages.add(LlmMessage.system(block));
+        }
+    }
+
+    /** 供后台预览：返回会被注入的角色定义块；不需要注入时返回 null。 */
+    public String definitionBlock(String personaPublicId) {
+        if (!injectionEnabled || definitionProvider == null || personaPublicId == null) {
+            return null;
+        }
+        moe.fanhua.girlfriend.persona.definition.CharacterDefinitionProvider provider = definitionProvider.getIfAvailable();
+        if (provider == null) {
+            return null;
+        }
+        var detail = provider.current(personaPublicId).orElse(null);
+        if (detail == null) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (var section : detail.sections()) {
+            if (section.content() == null || section.content().isBlank() || CORE_KEYS.contains(section.key())) {
+                continue;
+            }
+            String piece = "【" + section.title() + "】\n" + section.content().strip() + "\n";
+            if (sb.length() + piece.length() > maxDefinitionChars) {
+                break;
+            }
+            sb.append(piece);
+        }
+        return sb.isEmpty() ? null : "【角色补充设定】（定义 v" + detail.versionNumber() + "）\n" + sb;
     }
 
     private String baseRules(String name) {

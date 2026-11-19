@@ -26,9 +26,23 @@ import java.util.List;
 public class CharacterDefinitionController {
 
     private final CharacterDefinitionService service;
+    private final moe.fanhua.girlfriend.llm.PromptBuilder promptBuilder;
 
-    public CharacterDefinitionController(CharacterDefinitionService service) {
+    public CharacterDefinitionController(CharacterDefinitionService service,
+                                          moe.fanhua.girlfriend.llm.PromptBuilder promptBuilder) {
         this.service = service;
+        this.promptBuilder = promptBuilder;
+    }
+
+    /** 预览：当前生效定义会被注入到 Prompt 的内容（不发起模型调用）。 */
+    @GetMapping("/prompt-preview")
+    public ApiResponse<java.util.Map<String, Object>> promptPreview(@PathVariable String personaPublicId) {
+        String block = promptBuilder.definitionBlock(personaPublicId);
+        java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("injected", block != null);
+        data.put("chars", block == null ? 0 : block.length());
+        data.put("block", block);
+        return ApiResponse.ok(data);
     }
 
     public record ImportRequest(String format, String content, String note) {

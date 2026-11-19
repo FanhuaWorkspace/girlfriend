@@ -101,7 +101,7 @@ Expose   →  CharacterDefinitionProvider（只读，本期不改对话行为）
 
 ## 7. 已知限制
 
-1. **PromptBuilder 尚未消费定义章节**：`CharacterDefinitionProvider` 已就绪，但对话仍用 `PersonaConfig`（指南 §12 要求本期不改对话行为）。
+1. ~~PromptBuilder 尚未消费定义章节~~ → **v1.0 已接入**，见 `CHARACTER_INGESTION_V1_ACCEPTANCE.md` §6。
 2. 上传上限 2MB（Spring multipart）+ 内容上限 1MB（`app.character.max-bytes`）。
 3. YAML 顶层必须是映射；顶层数组会被拒绝（明确报错，不静默丢弃）。
 4. 激活仅映射 5 类章节，其余章节只存不注入。

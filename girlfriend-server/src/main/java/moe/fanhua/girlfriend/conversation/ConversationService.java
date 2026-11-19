@@ -220,7 +220,8 @@ public class ConversationService {
         }
 
         PromptInput promptInput = new PromptInput(
-                config, summary, memories, recent, message.text(), emotion, emotionService.isEnabled());
+                config, summary, memories, recent, message.text(), emotion, emotionService.isEnabled(),
+                persona.getPublicId());
         List<LlmMessage> prompt = promptBuilder.build(promptInput);
 
         String reply;

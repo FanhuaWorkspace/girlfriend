@@ -25,12 +25,30 @@ public class CharacterDefinitionProvider {
         }
     }
 
-    /** 按 key 取章节正文；不存在返回空。 */
+    /** 全部章节（含 custom），按定义顺序。 */
+    public java.util.List<CharacterDefinitionService.SectionView> sections(String personaPublicId) {
+        return current(personaPublicId)
+                .map(CharacterDefinitionService.VersionDetail::sections)
+                .orElseGet(java.util.List::of);
+    }
+
+    /**
+     * 按 key 取章节正文。
+     * custom 章节现在有唯一 key（custom:标题）；为兼容旧调用，key 传 "custom" 时返回第一条自定义章节。
+     */
     public Optional<String> section(String personaPublicId, String sectionKey) {
-        return current(personaPublicId).flatMap(detail -> detail.sections().stream()
+        java.util.List<CharacterDefinitionService.SectionView> all = sections(personaPublicId);
+        Optional<String> exact = all.stream()
                 .filter(s -> s.key().equals(sectionKey))
                 .map(CharacterDefinitionService.SectionView::content)
-                .findFirst());
+                .findFirst();
+        if (exact.isPresent() || !"custom".equals(sectionKey)) {
+            return exact;
+        }
+        return all.stream()
+                .filter(s -> !s.known())
+                .map(CharacterDefinitionService.SectionView::content)
+                .findFirst();
     }
 
     /** 所有自定义/未识别章节，便于上层决定如何注入。 */

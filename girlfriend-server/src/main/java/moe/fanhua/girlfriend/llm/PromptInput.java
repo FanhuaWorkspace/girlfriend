@@ -15,5 +15,6 @@ public record PromptInput(
         List<LlmMessage> recentMessages,
         String userText,
         Emotion emotion,
-        boolean emotionEnabled) {
+        boolean emotionEnabled,
+        String personaPublicId) {
 }

@@ -134,4 +134,37 @@ class CharacterDefinitionServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("无法生效");
     }
+    @Test
+    void importStoresRawContentVerbatim() {
+        when(versionRepository.findFirstByPersonaIdAndContentHash(anyLong(), anyString())).thenReturn(Optional.empty());
+        String raw = "# 身份\n名字：小满\n\n- 列表项\n特殊字符：（）——✨ & <tag>\n";
+
+        service.importDefinition("persona-public", DefinitionFormat.MARKDOWN, raw, null);
+
+        org.mockito.ArgumentCaptor<PersonaDefinitionVersionEntity> captor =
+                org.mockito.ArgumentCaptor.forClass(PersonaDefinitionVersionEntity.class);
+        verify(versionRepository).save(captor.capture());
+        assertThat(captor.getValue().getRawContent()).isEqualTo(raw);
+        assertThat(captor.getValue().getContentHash()).isEqualTo(CharacterDefinitionService.sha256(raw));
+    }
+
+    @Test
+    void activatingOlderVersionArchivesNewerOne() {
+        PersonaDefinitionVersionEntity older = PersonaDefinitionVersionEntity.create(
+                "v-old", 1L, 1, "MARKDOWN", "# 身份\n名字：小满", "{}", "h1", null);
+        PersonaDefinitionVersionEntity newer = PersonaDefinitionVersionEntity.create(
+                "v-new", 1L, 2, "MARKDOWN", "# 身份\n名字：阿华", "{}", "h2", null);
+        newer.activate();
+
+        when(versionRepository.findByPublicId("v-old")).thenReturn(Optional.of(older));
+        when(versionRepository.findFirstByPersonaIdAndStatusOrderByVersionNumberDesc(1L, "ACTIVE"))
+                .thenReturn(Optional.of(newer));
+        when(sectionRepository.findByVersionIdOrderBySectionOrderAsc(any())).thenReturn(List.of(
+                PersonaDefinitionSectionEntity.create(0L, "identity", "身份", "名字：小满", 0, true)));
+
+        service.activate("persona-public", "v-old");
+
+        assertThat(older.getStatus()).isEqualTo("ACTIVE");
+        assertThat(newer.getStatus()).isEqualTo("ARCHIVED");
+    }
 }

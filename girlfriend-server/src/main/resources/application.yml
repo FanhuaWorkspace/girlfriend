@@ -114,3 +114,8 @@ app:
   character:
     # 角色定义导入的大小上限（字节）
     max-bytes: ${APP_CHARACTER_MAX_BYTES:1048576}
+    prompt-injection:
+      # 是否把定义中未进入 PersonaConfig 的章节注入 Prompt
+      enabled: ${APP_CHARACTER_INJECT_ENABLED:true}
+      # 注入块字符预算，避免挤占对话上下文
+      max-chars: ${APP_CHARACTER_INJECT_MAX_CHARS:1200}

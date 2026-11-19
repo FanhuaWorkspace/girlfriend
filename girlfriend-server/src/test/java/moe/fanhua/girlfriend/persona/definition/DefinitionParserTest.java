@@ -42,7 +42,7 @@ class DefinitionParserTest {
         DefinitionSections.Parsed parsed = markdown.parse(raw);
 
         assertThat(parsed.sections()).hasSize(1);
-        assertThat(parsed.sections().getFirst().key()).isEqualTo("custom");
+        assertThat(parsed.sections().getFirst().key()).startsWith("custom:");
         assertThat(parsed.sections().getFirst().known()).isFalse();
         assertThat(parsed.sections().getFirst().content()).contains("怕黑");
     }
@@ -64,7 +64,7 @@ class DefinitionParserTest {
         DefinitionSections.Parsed parsed = json.parse(raw);
 
         assertThat(parsed.sections()).extracting(DefinitionSections.Section::key)
-                .containsExactly("identity", "interests", "custom");
+                .containsExactly("identity", "interests", "custom:unknown_key");
         assertThat(parsed.sections().get(1).content()).contains("看书");
     }
 
@@ -96,5 +96,42 @@ class DefinitionParserTest {
         assertThatThrownBy(() -> yaml.parse("- a\n- b"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("映射");
+    }
+    @Test
+    void multipleCustomSectionsGetDistinctKeys() {
+        String raw = """
+                # 秘密设定
+                怕黑
+
+                # 隐藏偏好
+                喜欢雨声
+
+                # 语音习惯
+                句尾拖音
+                """;
+
+        DefinitionSections.Parsed parsed = markdown.parse(raw);
+
+        assertThat(parsed.sections()).extracting(DefinitionSections.Section::key)
+                .containsExactly("custom:秘密设定", "custom:隐藏偏好", "custom:语音习惯");
+        assertThat(parsed.sections()).allMatch(s -> !s.known());
+    }
+
+    @Test
+    void indentedCodeBlockHeadingsAreNotSections() {
+        String raw = "# 身份\n名字：小满\n\n    ## 缩进代码块里的标题\n    - 代码里的列表\n";
+        DefinitionSections.Parsed parsed = markdown.parse(raw);
+
+        assertThat(parsed.sections()).extracting(DefinitionSections.Section::key).containsExactly("identity");
+        assertThat(parsed.sections().getFirst().content()).contains("## 缩进代码块里的标题");
+    }
+
+    @Test
+    void fencedBlockKeepsContentAndSkipsHeadings() {
+        String raw = "# 身份\n名字：小满\n\n```\n## 不应成为章节\n```\n";
+        DefinitionSections.Parsed parsed = markdown.parse(raw);
+
+        assertThat(parsed.sections()).extracting(DefinitionSections.Section::key).containsExactly("identity");
+        assertThat(parsed.sections().getFirst().content()).contains("## 不应成为章节");
     }
 }

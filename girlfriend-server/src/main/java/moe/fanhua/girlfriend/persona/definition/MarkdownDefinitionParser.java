@@ -60,6 +60,10 @@ public class MarkdownDefinitionParser implements DefinitionParser {
 
     /** @return 标题文字；不是标题行返回 null */
     private String headingText(String line) {
+        // 行首有缩进 → 属于缩进代码块/嵌套内容，不是标题
+        if (!line.isEmpty() && (line.charAt(0) == ' ' || line.charAt(0) == '\t')) {
+            return null;
+        }
         String trimmed = line.strip();
         if (!trimmed.startsWith("#")) {
             return null;
@@ -81,6 +85,9 @@ public class MarkdownDefinitionParser implements DefinitionParser {
         String effectiveTitle = title == null ? "概述" : title;
         String key = DefinitionSections.normalizeKey(effectiveTitle);
         boolean known = DefinitionSections.isRecognized(key);
+        if (!known) {
+            key = DefinitionSections.customKey(effectiveTitle);
+        }
         return new DefinitionSections.Section(key, effectiveTitle, content.strip(), order, known);
     }
 }
