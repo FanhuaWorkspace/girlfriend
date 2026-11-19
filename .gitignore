@@ -55,3 +55,6 @@ __pycache__/
 
 # 原始 8K 壁纸（仅本机保留；构建使用 girlfriend-admin/public/wallpaper.jpg）
 /二次元-*.jpg
+
+# 本地 Maven 仓库（构建缓存，不入库）
+.maven-repo/

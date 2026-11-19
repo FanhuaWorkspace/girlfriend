@@ -6,7 +6,7 @@ $RepoRoot  = Split-Path -Parent $PSScriptRoot
 $Target    = 'girlfriend'          # ~/.ssh/config 里的别名（走 IPv6，避免 IPv4 链路不稳）
 $RemoteDir = '~/projects/girlfriend'
 $Jar       = Join-Path $RepoRoot 'girlfriend-server\target\girlfriend-server-0.1.0-SNAPSHOT.jar'
-$MavenRepo = 'D:\maven-repo'
+$MavenRepo = Join-Path $PSScriptRoot '..\.maven-repo'
 
 Write-Host '[1/4] 构建' -ForegroundColor Cyan
 $env:JAVA_HOME = 'D:\Software\ZuluJDK25'
