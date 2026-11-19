@@ -1,0 +1,541 @@
+# CHARACTER_INGESTION_GUIDE.md
+
+# Project Girlfriend — Character Definition Ingestion Specification
+
+**Document:** CHARACTER_INGESTION_GUIDE.md  
+**Version:** 1.0.0  
+**Project:** Project Girlfriend  
+**Priority:** P0  
+**Task Type:** Existing System Enhancement  
+**Target:** Character Definition Receiving Layer
+
+---
+
+# 1. Objective
+
+本阶段的唯一目标：
+
+让现有 Project Girlfriend 系统具备完整的 Character Definition 接收能力。
+
+系统需要能够：
+
+1. 接收外部提供的角色定义文件。
+2. 解析角色定义的基本结构。
+3. 保存原始角色定义。
+4. 识别角色定义的不同组成部分。
+5. 管理角色定义版本。
+6. 向后续 AI 对话模块提供角色定义。
+7. 在系统重启后保留已经接收的角色定义。
+
+本阶段不负责实现角色的完整行为逻辑。
+
+不负责实现新的 AI 对话引擎。
+
+不负责重写现有 Project Girlfriend。
+
+**核心原则：先建立可靠的接收层，再实现角色运行时。**
+
+# 2. Existing Project Constraints
+
+必须遵循以下约束：
+
+- 保留现有 Project Girlfriend 架构。
+- 保留现有 Java 21 / Spring Boot 技术体系。
+- 优先复用现有配置、存储、服务和 API 体系。
+- 不因本功能引入不必要的新技术栈。
+- 不修改与本任务无关的业务逻辑。
+- 不破坏现有 QQ Gateway、AI Core 和对话流程。
+- 不擅自修改生产环境配置。
+- 不直接操作生产 VPS。
+
+实施前必须审计现有仓库。
+
+如果实际代码结构与本文建议不同，以现有项目架构为基础进行适配，并在阶段报告中说明。
+
+# 3. Character Definition Concept
+
+Character Definition 是独立于普通聊天记忆的角色定义数据。
+
+它用于描述 AI 角色的身份、人格、背景、兴趣、表达方式和行为原则。
+
+需要区分以下三个概念：
+
+| 数据类型 | 用途 |
+|---|---|
+| Character Definition | 描述角色是什么 |
+| Character Runtime Prompt | 指导模型如何表现角色 |
+| Memory | 记录角色与用户之间的长期互动信息 |
+
+这三者不得混为一谈。
+
+Character Definition 是角色的基础资料。
+
+Memory 不得覆盖 Character Definition 中已经确认的核心身份。
+
+用户对角色的新偏好或修改，应当通过明确的角色定义更新流程处理，而不是直接当作普通记忆写入。
+
+# 4. Ingestion Requirements
+
+## 4.1 Supported Input
+
+第一阶段至少支持：
+
+- Markdown (.md)
+- JSON (.json)
+- YAML (.yaml / .yml)
+
+必须保留原始输入内容。
+
+Markdown 是本项目初始角色档案的主要输入格式。
+
+不得因为解析失败而丢弃原始文件。
+
+## 4.2 Ingestion Pipeline
+
+建议实现以下处理流程：
+
+Receive
+→ Validate
+→ Parse
+→ Normalize
+→ Version
+→ Persist
+→ Expose
+
+各阶段职责：
+
+### Receive
+
+接收外部角色定义文件或内容。
+
+### Validate
+
+检查：
+
+- 文件是否为空。
+- 文件格式是否支持。
+- 文件大小是否超出限制。
+- 编码是否正确。
+- 内容是否存在基本结构问题。
+
+### Parse
+
+识别角色定义的标题、章节、字段及元数据。
+
+### Normalize
+
+将能够识别的结构映射到统一的内部数据模型。
+
+无法识别的字段必须保留，不得静默丢弃。
+
+### Version
+
+为每次角色定义导入创建版本记录。
+
+### Persist
+
+保存原始内容、解析结果和相关元数据。
+
+### Expose
+
+提供读取接口，供后续 AI Core 使用。
+
+# 5. Data Model
+
+建议建立以下逻辑实体。
+
+具体数据库设计应结合现有项目规范实施。
+
+## Character
+
+角色基本实体：
+
+- character_id
+- character_name
+- character_type
+- description
+- active_version_id
+- created_at
+- updated_at
+
+## CharacterDefinitionVersion
+
+角色定义版本：
+
+- version_id
+- character_id
+- version_number
+- source_format
+- raw_content
+- normalized_content
+- content_hash
+- status
+- created_at
+
+## CharacterDefinitionSection
+
+角色定义章节：
+
+- section_id
+- version_id
+- section_key
+- section_title
+- section_content
+- section_order
+
+以上是逻辑字段建议，不要求机械照搬。
+
+如果现有项目已经有相近的数据模型，应优先复用。
+
+# 6. Definition Structure
+
+系统需要能够识别以下角色定义类别：
+
+| Section | Description |
+|---|---|
+| identity | 基础身份 |
+| personality | 人格特征 |
+| personality_parameters | 人格参数 |
+| background | 个人背景 |
+| interests | 兴趣爱好 |
+| appearance | 外貌与视觉设定 |
+| communication | 表达方式 |
+| social | 社交与人际关系 |
+| values | 价值观 |
+| autonomy | 自主发挥规则 |
+| consistency | 人格一致性规则 |
+| custom | 自定义章节 |
+
+注意：
+
+以上是建议的标准分类。
+
+输入文档不一定包含全部章节。
+
+不得要求每个角色必须填写所有字段。
+
+未知章节必须保留。
+
+不得将未定义的内容自动填充为事实。
+
+# 7. Version Management
+
+角色定义必须支持版本管理。
+
+基本要求：
+
+1. 每次导入创建独立版本。
+2. 不直接覆盖历史版本。
+3. 可以读取历史版本。
+4. 可以查看当前生效版本。
+5. 支持明确指定某个版本为当前版本。
+6. 支持检测重复内容。
+7. 保存内容哈希，便于判断内容是否发生变化。
+
+默认行为：
+
+新版本导入后，先保存为待审核版本。
+
+未经明确确认，不得自动替换当前生效角色定义。
+
+首次初始化角色时，可以通过初始化流程明确指定首个生效版本。
+
+# 8. API Interface
+
+实施前先检查现有 API 命名与路由规范。
+
+以下接口是建议能力，不要求破坏现有路由结构。
+
+## Import Definition
+
+POST /api/v1/characters/{characterId}/definitions/import
+
+功能：
+
+导入角色定义。
+
+支持文件上传或适当的内容提交方式。
+
+返回：
+
+- character_id
+- version_id
+- version_number
+- source_format
+- status
+- validation_result
+
+## Get Current Definition
+
+GET /api/v1/characters/{characterId}/definitions/current
+
+获取当前生效角色定义。
+
+## Get Definition Version
+
+GET /api/v1/characters/{characterId}/definitions/{versionId}
+
+读取指定版本。
+
+## List Definition Versions
+
+GET /api/v1/characters/{characterId}/definitions
+
+查看版本历史。
+
+## Activate Definition
+
+POST /api/v1/characters/{characterId}/definitions/{versionId}/activate
+
+将指定版本设置为当前生效版本。
+
+必须具备适当的权限检查。
+
+## Validate Definition
+
+POST /api/v1/characters/{characterId}/definitions/validate
+
+仅验证内容，不改变当前生效版本。
+
+# 9. Runtime Integration
+
+本阶段需要预留与 AI Core 的读取接口。
+
+后续对话模块应能够：
+
+1. 获取当前生效的角色定义。
+2. 获取角色定义的指定章节。
+3. 获取完整角色定义。
+4. 识别角色定义版本。
+5. 将角色定义作为模型上下文的独立组成部分。
+
+建议预留以下逻辑服务：
+
+CharacterDefinitionService
+
+CharacterDefinitionParser
+
+CharacterDefinitionValidator
+
+CharacterDefinitionRepository
+
+CharacterDefinitionVersionService
+
+CharacterDefinitionProvider
+
+具体类名根据现有项目规范调整。
+
+注意：
+
+本阶段只要求提供可靠的数据读取能力。
+
+不要求完成最终 System Prompt 组装。
+
+不要求修改现有 AI 对话生成策略。
+
+# 10. Storage Requirements
+
+角色定义需要持久化。
+
+优先使用现有项目的数据存储方案。
+
+要求：
+
+- 原始内容必须可以恢复。
+- 解析后的结构必须可以读取。
+- 历史版本必须保留。
+- 系统重启后数据不能丢失。
+- 不能仅将角色定义保存在内存中。
+- 不允许因为解析失败而丢失原始内容。
+
+Character Definition 与 Memory 必须保持逻辑隔离。
+
+本阶段不要求将角色定义写入 Mem0 或 Qdrant。
+
+角色定义是结构化配置资料，不应直接作为普通向量记忆处理。
+
+# 11. Security & Reliability
+
+必须处理：
+
+- 文件格式验证。
+- 文件大小限制。
+- 非法输入。
+- JSON/YAML 解析异常。
+- Markdown 特殊内容。
+- 重复导入。
+- 数据库事务。
+- 版本冲突。
+- 未授权的版本激活。
+
+导入内容只能作为数据处理。
+
+不得将导入文件中的文本直接当作程序代码执行。
+
+不得让角色定义内容获得修改系统配置、执行命令或访问内部资源的权限。
+
+# 12. Scope Exclusions
+
+以下内容明确不属于本阶段：
+
+- 完整 Character Runtime Prompt。
+- 角色自主行为引擎。
+- 角色情绪模拟。
+- 长期记忆系统。
+- Mem0 接入。
+- Qdrant 向量检索。
+- 角色关系管理。
+- 角色生活事件生成。
+- QQ Gateway 重构。
+- AI 模型切换。
+- 对话系统重构。
+
+不要提前实现这些内容。
+
+# 13. Acceptance Criteria
+
+本阶段必须通过以下测试。
+
+| ID | Acceptance Test | Expected Result |
+|---|---|---|
+| AC-01 | 导入 Markdown | 成功保存 |
+| AC-02 | 导入 JSON | 成功保存并解析 |
+| AC-03 | 导入 YAML | 成功保存并解析 |
+| AC-04 | 导入空文件 | 返回明确错误 |
+| AC-05 | 导入非法格式 | 返回明确错误 |
+| AC-06 | 读取原始内容 | 与导入内容一致 |
+| AC-07 | 读取解析结果 | 返回正确结构 |
+| AC-08 | 重复导入 | 能识别相同内容 |
+| AC-09 | 创建新版本 | 历史版本保留 |
+| AC-10 | 查看历史版本 | 返回正确版本 |
+| AC-11 | 激活指定版本 | 当前版本正确切换 |
+| AC-12 | 重启应用 | 已导入内容仍然存在 |
+| AC-13 | 未授权激活 | 操作被拒绝 |
+| AC-14 | 未知章节 | 内容不会丢失 |
+| AC-15 | 读取当前定义 | 返回正确生效版本 |
+
+# 14. OpenCode Implementation Workflow
+
+采用分阶段开发。
+
+## P0 — Repository Audit
+
+检查：
+
+- 当前项目结构。
+- Java 与 Spring Boot 版本。
+- 当前数据库和 ORM。
+- 现有配置管理方式。
+- API 路由规范。
+- 现有文件上传能力。
+- 当前 AI Core 对 System Prompt 的管理方式。
+
+输出：
+
+CHARACTER_INGESTION_AUDIT.md
+
+未经审计，不得直接大规模修改代码。
+
+## P1 — Architecture Design
+
+设计：
+
+- 数据模型。
+- 接收流程。
+- 解析流程。
+- 版本管理。
+- API 设计。
+- 存储策略。
+
+输出：
+
+CHARACTER_INGESTION_ARCHITECTURE.md
+
+等待人工审核。
+
+## P2 — Data Layer
+
+实现：
+
+- Character 实体。
+- Definition Version 实体。
+- 持久化。
+- Repository。
+- 数据库迁移。
+
+## P3 — Ingestion Layer
+
+实现：
+
+- Markdown Parser。
+- JSON Parser。
+- YAML Parser。
+- Validator。
+- Normalizer。
+- Raw Content Storage。
+
+## P4 — Management API
+
+实现：
+
+- Import。
+- Validate。
+- Read。
+- List Versions。
+- Activate。
+
+## P5 — Runtime Provider
+
+实现：
+
+- Current Definition Provider。
+- Version-aware Read Interface。
+- Section Read Interface。
+
+不修改现有对话行为。
+
+## P6 — Testing
+
+完成全部 Acceptance Criteria。
+
+## P7 — Documentation & Delivery
+
+输出：
+
+- CHARACTER_INGESTION_ARCHITECTURE.md
+- CHARACTER_INGESTION_API.md
+- CHARACTER_INGESTION_DATABASE.md
+- CHARACTER_INGESTION_TEST_REPORT.md
+- CHARACTER_INGESTION_DEPLOYMENT.md
+
+# 15. Execution Rules
+
+1. 在现有仓库内工作。
+2. 不重写 Project Girlfriend。
+3. 不擅自删除已有功能。
+4. 不擅自修改生产环境。
+5. 不擅自引入大型依赖。
+6. 不跳过阶段审核。
+7. 每个阶段结束后提交报告。
+8. 遇到架构冲突时暂停并说明。
+9. 不得将尚未测试的功能标记为完成。
+10. 等待人工确认后再进入需要审核的下一阶段。
+
+---
+
+# Final Objective
+
+本阶段交付的不是一个完整的 AI 角色。
+
+而是一个可靠的 Character Definition Ingestion Layer。
+
+当后续提供陈思宁的 Character Bible 时，Project Girlfriend 应当能够：
+
+- 正确接收。
+- 正确保存。
+- 正确解析。
+- 保留原始内容。
+- 管理版本。
+- 向 AI Core 提供读取能力。
+
+**先让系统能够可靠地接收角色，再让系统学会如何表现角色。**
