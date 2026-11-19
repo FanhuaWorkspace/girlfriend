@@ -3,6 +3,9 @@ server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   servlet:
     context-path: /gf
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
   shutdown: graceful
 
 spring:
@@ -108,5 +111,6 @@ app:
     jitter: ${APP_HUMANIZE_JITTER:0.3}
     max-ms: ${APP_HUMANIZE_MAX_MS:8000}
     typing-status: ${APP_HUMANIZE_TYPING:true}
-
-
+  character:
+    # 角色定义导入的大小上限（字节）
+    max-bytes: ${APP_CHARACTER_MAX_BYTES:1048576}

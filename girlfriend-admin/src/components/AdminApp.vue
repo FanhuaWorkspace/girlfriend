@@ -20,6 +20,12 @@ const loginForm = reactive({ username: 'admin', password: '' });
 const health = ref(null);
 const gateway = ref(null);
 const persona = ref(null);
+const defFormat = ref('MARKDOWN');
+const defContent = ref('');
+const defNote = ref('');
+const defVersions = ref([]);
+const defCurrent = ref(null);
+const defHint = ref('');
 const conversations = ref([]);
 const activeConversation = ref('');
 const messages = ref([]);
@@ -139,6 +145,7 @@ async function loadView() {
       usage.value = await api('/llm/usage?days=7').catch(() => null);
     } else if (view.value === 'persona') {
       persona.value = await api('/personas/active');
+      await loadDefinitions();
     } else if (view.value === 'conversations') {
       conversations.value = await api('/conversations');
       if (!activeConversation.value && conversations.value.length) {
@@ -170,6 +177,68 @@ async function loadView() {
 async function loadMessages(publicId) {
   activeConversation.value = publicId;
   messages.value = await api(`/conversations/${publicId}/messages?limit=80`);
+}
+
+async function loadDefinitions() {
+  if (!persona.value) return;
+  try {
+    defVersions.value = await api(`/personas/${persona.value.publicId}/definitions`);
+    defCurrent.value = await api(`/personas/${persona.value.publicId}/definitions/current`).catch(() => null);
+  } catch (e) {
+    defVersions.value = [];
+    defCurrent.value = null;
+  }
+}
+
+async function importDefinition() {
+  if (!defContent.value.trim()) {
+    error.value = '请先粘贴角色定义内容';
+    return;
+  }
+  try {
+    const res = await api(`/personas/${persona.value.publicId}/definitions/import`, {
+      method: 'POST',
+      body: JSON.stringify({ format: defFormat.value, content: defContent.value, note: defNote.value || null }),
+    });
+    if (res.duplicate) {
+      flash('内容与已有版本完全相同，未创建新版本');
+    } else {
+      flash(`已导入 v${res.version.versionNumber}（待激活）`);
+      defContent.value = '';
+      defNote.value = '';
+    }
+    await loadDefinitions();
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function validateDefinition() {
+  if (!defContent.value.trim()) {
+    error.value = '请先粘贴角色定义内容';
+    return;
+  }
+  try {
+    const res = await api(`/personas/${persona.value.publicId}/definitions/validate`, {
+      method: 'POST',
+      body: JSON.stringify({ format: defFormat.value, content: defContent.value }),
+    });
+    defHint.value = `解析出 ${res.sectionCount} 个章节，其中未识别 ${res.unknownSectionCount} 个（会按 custom 保留）`;
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function activateDefinition(versionPublicId) {
+  if (!confirm('激活这个版本？会立即替换角色当前配置。')) return;
+  try {
+    await api(`/personas/${persona.value.publicId}/definitions/${versionPublicId}/activate`, { method: 'POST', body: '{}' });
+    flash('已激活');
+    persona.value = await api('/personas/active');
+    await loadDefinitions();
+  } catch (e) {
+    error.value = e.message;
+  }
 }
 
 async function savePersona() {
@@ -784,6 +853,62 @@ watch(view, (v) => {
             <label>性格（逗号分隔）<input :value="persona.config.traits.join(',')" @input="persona.config.traits = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
             <label>边界（逗号分隔）<input :value="persona.config.boundaries.join(',')" @input="persona.config.boundaries = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
             <button class="primary" @click="savePersona">保存</button>
+          </div>
+
+          <div class="card">
+            <div class="row between">
+              <strong>角色定义</strong>
+              <span class="sub">导入只生成待激活版本，激活后才生效</span>
+            </div>
+
+            <div v-if="defCurrent" class="card" style="margin-top: 10px;">
+              <div class="row between">
+                <div>
+                  <span class="tag">当前 v{{ defCurrent.versionNumber }}</span>
+                  <span class="tag warn">{{ defCurrent.sourceFormat }}</span>
+                  <span class="sub">{{ defCurrent.sections.length }} 个章节</span>
+                </div>
+                <span class="sub">{{ defCurrent.activatedAt }}</span>
+              </div>
+              <div class="row" style="margin-top: 8px;">
+                <span v-for="s in defCurrent.sections" :key="s.key + s.order"
+                      class="tag" :class="s.known ? '' : 'warn'">
+                  {{ s.known ? s.title : '未知:' + s.title }}
+                </span>
+              </div>
+            </div>
+            <p v-else class="hint">还没有生效的角色定义。</p>
+
+            <div class="grid" style="margin-top: 10px;">
+              <label>格式
+                <select v-model="defFormat">
+                  <option value="MARKDOWN">Markdown</option>
+                  <option value="JSON">JSON</option>
+                  <option value="YAML">YAML</option>
+                </select>
+              </label>
+              <label>备注（可空）<input v-model="defNote" placeholder="例如：陈思宁 v1" /></label>
+            </div>
+            <label>定义内容
+              <textarea v-model="defContent" rows="10"
+                        placeholder="# 身份&#10;名字：陈思宁&#10;&#10;## 人格特征&#10;温柔、倔强、爱较真"></textarea>
+            </label>
+            <div class="row">
+              <button class="primary" @click="importDefinition">导入定义</button>
+              <button class="ghost mini" @click="validateDefinition">仅校验</button>
+              <span class="sub">{{ defHint }}</span>
+            </div>
+
+            <h3>版本历史（{{ defVersions.length }}）</h3>
+            <div v-for="v in defVersions" :key="v.publicId" class="row between" style="border-top: 1px solid var(--border-soft); padding-top: 8px;">
+              <div>
+                <span class="tag">v{{ v.versionNumber }}</span>
+                <span class="tag" :class="v.status === 'ACTIVE' ? '' : 'warn'">{{ v.status }}</span>
+                <span class="sub">{{ v.sourceFormat }} · {{ v.sectionCount }} 章节 · {{ v.createdAt }}</span>
+              </div>
+              <button v-if="v.status !== 'ACTIVE'" class="mini ghost" @click="activateDefinition(v.publicId)">激活</button>
+            </div>
+            <p v-if="!defVersions.length" class="hint">还没有定义版本。</p>
           </div>
         </section>
 
