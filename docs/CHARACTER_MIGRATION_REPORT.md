@@ -149,6 +149,13 @@ UPDATE persona_definition_versions SET status='ARCHIVED' WHERE persona_id=1 AND 
 
 ---
 
+## 7.1 后台界面变更（2026-11-20 晚）
+
+- 删除「人格」页的旧字段编辑表单（姓名/回复长度/表情/主动性/背景/语言风格/性格/边界 + 保存）。
+- 该页现在只读展示当前角色（名字、版本、特质、背景、参数），角色内容统一走「角色定义」面板：导入 / 仅校验 / 查看注入预览 / 版本历史 / 激活。
+- 修复原因：旧表单的 `PUT` 是"GUI 保存丢 Bible 章节"的触发路径；移除后该路径在界面上不再可达（API 仍保留，供兼容）。
+- 前端产物校验：线上 bundle `AdminApp.BOtszxot.js` 含 `definitions/import`，`savePersona` 为 0。
+
 ## 8. 遗留建议
 
 1. 旧「人格」表单的保存现在会生成**派生 JSON 版本**（保留章节），Bible 原始版本仍在历史中；建议后续把该表单改为只读或跳转到定义导入。

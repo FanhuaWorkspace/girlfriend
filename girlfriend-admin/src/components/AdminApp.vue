@@ -26,6 +26,7 @@ const defNote = ref('');
 const defVersions = ref([]);
 const defCurrent = ref(null);
 const defHint = ref('');
+const defPreview = ref('');
 const conversations = ref([]);
 const activeConversation = ref('');
 const messages = ref([]);
@@ -229,6 +230,15 @@ async function validateDefinition() {
   }
 }
 
+async function previewDefinition() {
+  try {
+    const res = await api(`/personas/${persona.value.publicId}/definitions/prompt-preview`);
+    defPreview.value = res.injected ? res.block : '（当前定义只有核心章节，没有额外内容注入）';
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
 async function activateDefinition(versionPublicId) {
   if (!confirm('激活这个版本？会立即替换角色当前配置。')) return;
   try {
@@ -236,18 +246,6 @@ async function activateDefinition(versionPublicId) {
     flash('已激活');
     persona.value = await api('/personas/active');
     await loadDefinitions();
-  } catch (e) {
-    error.value = e.message;
-  }
-}
-
-async function savePersona() {
-  try {
-    persona.value = await api(`/personas/${persona.value.publicId}`, {
-      method: 'PUT',
-      body: JSON.stringify(persona.value.config),
-    });
-    flash('人格已保存（版本 +1）');
   } catch (e) {
     error.value = e.message;
   }
@@ -828,31 +826,23 @@ watch(view, (v) => {
           <div class="card">
             <div class="row between">
               <strong>{{ persona.name }}</strong>
-              <span class="tag">v{{ persona.version }}</span>
+              <div class="row">
+                <span class="tag">v{{ persona.version }}</span>
+                <span class="tag" :class="persona.enabled ? '' : 'warn'">{{ persona.enabled ? '启用中' : '已停用' }}</span>
+              </div>
             </div>
-            <div class="grid">
-              <label>姓名<input v-model="persona.config.name" /></label>
-              <label>回复长度
-                <select v-model="persona.config.replyLength">
-                  <option value="SHORT">短</option><option value="MEDIUM">中</option><option value="LONG">长</option>
-                </select>
-              </label>
-              <label>表情使用
-                <select v-model="persona.config.emojiLevel">
-                  <option value="NONE">无</option><option value="LOW">少</option><option value="MEDIUM">中</option><option value="HIGH">多</option>
-                </select>
-              </label>
-              <label>主动性
-                <select v-model="persona.config.proactiveness">
-                  <option value="PASSIVE">被动</option><option value="NORMAL">正常</option><option value="ACTIVE">主动</option>
-                </select>
-              </label>
+            <div class="row" style="margin-top: 10px; flex-wrap: wrap;">
+              <span v-for="t in persona.config.traits" :key="t" class="tag">{{ t }}</span>
             </div>
-            <label>背景<textarea v-model="persona.config.background" rows="4" /></label>
-            <label>语言风格<textarea v-model="persona.config.languageStyle" rows="3" /></label>
-            <label>性格（逗号分隔）<input :value="persona.config.traits.join(',')" @input="persona.config.traits = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
-            <label>边界（逗号分隔）<input :value="persona.config.boundaries.join(',')" @input="persona.config.boundaries = $event.target.value.split(',').map(s => s.trim()).filter(Boolean)" /></label>
-            <button class="primary" @click="savePersona">保存</button>
+            <p class="sub" style="margin-top: 10px; white-space: pre-wrap;">{{ persona.config.background }}</p>
+            <div class="row" style="margin-top: 10px;">
+              <span class="tag">回复长度 {{ persona.config.replyLength }}</span>
+              <span class="tag">表情 {{ persona.config.emojiLevel }}</span>
+              <span class="tag">主动性 {{ persona.config.proactiveness }}</span>
+            </div>
+            <p class="hint" style="margin-top: 10px;">
+              角色内容通过下方的「角色定义」导入并激活管理，旧的字段编辑表单已移除。
+            </p>
           </div>
 
           <div class="card">
@@ -870,7 +860,7 @@ watch(view, (v) => {
                 </div>
                 <span class="sub">{{ defCurrent.activatedAt }}</span>
               </div>
-              <div class="row" style="margin-top: 8px;">
+              <div class="row" style="margin-top: 8px; flex-wrap: wrap;">
                 <span v-for="s in defCurrent.sections" :key="s.key + s.order"
                       class="tag" :class="s.known ? '' : 'warn'">
                   {{ s.known ? s.title : '未知:' + s.title }}
@@ -893,10 +883,19 @@ watch(view, (v) => {
               <textarea v-model="defContent" rows="10"
                         placeholder="# 身份&#10;名字：陈思宁&#10;&#10;## 人格特征&#10;温柔、倔强、爱较真"></textarea>
             </label>
-            <div class="row">
+            <div class="row" style="flex-wrap: wrap;">
               <button class="primary" @click="importDefinition">导入定义</button>
               <button class="ghost mini" @click="validateDefinition">仅校验</button>
+              <button class="ghost mini" @click="previewDefinition">查看注入预览</button>
               <span class="sub">{{ defHint }}</span>
+            </div>
+
+            <div v-if="defPreview" style="margin-top: 10px;">
+              <div class="row between">
+                <strong>实际注入 Prompt 的内容</strong>
+                <button class="ghost mini" @click="defPreview = ''">收起</button>
+              </div>
+              <pre class="definition-preview">{{ defPreview }}</pre>
             </div>
 
             <h3>版本历史（{{ defVersions.length }}）</h3>
@@ -1590,6 +1589,11 @@ body::after {
   z-index: -1;              /* 在壁纸之上、内容之下 */
   pointer-events: none;
   display: block;
+}
+.definition-preview {
+  margin-top: 8px; max-height: 320px; overflow: auto; white-space: pre-wrap;
+  background: rgba(0, 0, 0, .28); border: 1px solid var(--border-soft);
+  border-radius: 6px; padding: 12px; font-size: 12px; line-height: 1.6;
 }
 </style>
 
