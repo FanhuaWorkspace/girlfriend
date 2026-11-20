@@ -66,4 +66,24 @@ class DefinitionSyncServiceTest {
         verify(versionRepository, never()).save(any());
         assertThat(current.getStatus()).isEqualTo("ACTIVE");
     }
+    @Test
+    void legacyUpdateKeepsNonCoreSectionsFromBible() {
+        PersonaDefinitionVersionEntity current = PersonaDefinitionVersionEntity.create(
+                "v1", 1L, 1, "MARKDOWN", "# 身份\n名字：陈思宁\n", "{}", "bible-hash", null);
+        current.activate();
+        when(versionRepository.findFirstByPersonaIdAndStatusOrderByVersionNumberDesc(1L, "ACTIVE"))
+                .thenReturn(Optional.of(current));
+        when(sectionRepository.findByVersionIdOrderBySectionOrderAsc(any())).thenReturn(java.util.List.of(
+                PersonaDefinitionSectionEntity.create(0L, "identity", "身份", "名字：陈思宁", 0, true),
+                PersonaDefinitionSectionEntity.create(0L, "interests", "兴趣爱好", "摄影、徒步", 1, true),
+                PersonaDefinitionSectionEntity.create(0L, "custom:秘密设定", "秘密设定", "怕黑", 2, false)));
+
+        service.recordActiveFromConfig(persona, configJson, "manual edit via PUT");
+
+        org.mockito.ArgumentCaptor<PersonaDefinitionSectionEntity> captor =
+                org.mockito.ArgumentCaptor.forClass(PersonaDefinitionSectionEntity.class);
+        verify(sectionRepository, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
+        assertThat(captor.getAllValues()).extracting(PersonaDefinitionSectionEntity::getSectionKey)
+                .contains("interests", "custom:秘密设定");
+    }
 }

@@ -118,4 +118,4 @@ app:
       # 是否把定义中未进入 PersonaConfig 的章节注入 Prompt
       enabled: ${APP_CHARACTER_INJECT_ENABLED:true}
       # 注入块字符预算，避免挤占对话上下文
-      max-chars: ${APP_CHARACTER_INJECT_MAX_CHARS:1200}
+      max-chars: ${APP_CHARACTER_INJECT_MAX_CHARS:4000}

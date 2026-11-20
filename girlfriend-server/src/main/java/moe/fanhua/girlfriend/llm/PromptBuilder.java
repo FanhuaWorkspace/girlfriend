@@ -26,7 +26,7 @@ public class PromptBuilder {
     public PromptBuilder(
             org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.persona.definition.CharacterDefinitionProvider> definitionProvider,
             @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.enabled:true}") boolean injectionEnabled,
-            @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.max-chars:1200}") int maxDefinitionChars) {
+            @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.max-chars:4000}") int maxDefinitionChars) {
         this.definitionProvider = definitionProvider;
         this.injectionEnabled = injectionEnabled;
         this.maxDefinitionChars = maxDefinitionChars;
@@ -84,7 +84,12 @@ public class PromptBuilder {
             if (section.content() == null || section.content().isBlank() || CORE_KEYS.contains(section.key())) {
                 continue;
             }
-            String piece = "【" + section.title() + "】\n" + section.content().strip() + "\n";
+            // 文档头部元数据（Document/Version/Status…）不是角色设定，跳过
+            String content = section.content();
+            if (content.contains("**Document:**") || content.contains("**Version:**")) {
+                continue;
+            }
+            String piece = "【" + section.title() + "】\n" + content.strip() + "\n";
             if (sb.length() + piece.length() > maxDefinitionChars) {
                 break;
             }

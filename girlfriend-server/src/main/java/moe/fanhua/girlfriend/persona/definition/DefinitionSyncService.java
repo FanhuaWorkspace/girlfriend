@@ -40,6 +40,19 @@ public class DefinitionSyncService {
         }
 
         List<DefinitionSections.Section> sections = ConfigDefinitionBuilder.fromConfig(configJson);
+        // 关键：旧接口只改核心字段，不能把 Bible 的补充章节（兴趣/外貌/价值观/自定义…）丢掉。
+        // 新版本 = 核心字段（来自配置）+ 当前定义里的非核心章节（原样保留）。
+        if (current != null) {
+            java.util.Set<String> coreKeys = java.util.Set.of(
+                    "identity", "personality", "background", "communication", "personality_parameters");
+            for (PersonaDefinitionSectionEntity section : sectionRepository.findByVersionIdOrderBySectionOrderAsc(current.getId())) {
+                if (coreKeys.contains(section.getSectionKey())) {
+                    continue;
+                }
+                sections.add(new DefinitionSections.Section(section.getSectionKey(), section.getSectionTitle(),
+                        section.getSectionContent(), section.getSectionOrder(), section.isKnown()));
+            }
+        }
         int next = versionRepository.maxVersionNumber(persona.getId()) + 1;
         PersonaDefinitionVersionEntity version = PersonaDefinitionVersionEntity.create(
                 UUID.randomUUID().toString().replace("-", "").substring(0, 26),
