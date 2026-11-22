@@ -5,7 +5,7 @@ const API = '/gf/api/v1';
 function wallpaperUrl() {
   // 按当前页面地址解析，避免部署路径变化导致 404
   const base = typeof window !== 'undefined' ? new URL('./', window.location.href).href : '/gf/admin/';
-  return `url("${base}wallpaper.jpg")`;
+  return `url("${base}wallpaper.jpg?v=20261122")`;
 }
 const token = ref(localStorage.getItem('gf_token') || '');
 const username = ref(localStorage.getItem('gf_user') || '');
@@ -1610,7 +1610,7 @@ body::after {
 /* 2) 壁纸层：放到内容之下（负层级），避免盖住文字 */
 .wallpaper {
   z-index: -1;
-  background-image: url('/gf/admin/wallpaper.jpg'); /* 兜底，运行时内联样式会覆盖 */
+  background-image: url('/gf/admin/wallpaper.jpg?v=20261122'); /* 兜底，运行时内联样式会覆盖 */
   opacity: 1;
 }
 .shell { isolation: isolate; }
@@ -1732,6 +1732,11 @@ body::after {
     -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
   }
   .side nav button { flex: 0 0 auto; }
+}
+/* ---------- 手机端去掉导航栏里的金色 ✦ 分隔装饰 ---------- */
+@media (max-width: 768px) {
+  .ornament { display: none; }
+  .side { gap: 6px; }
 }</style>
 
 
