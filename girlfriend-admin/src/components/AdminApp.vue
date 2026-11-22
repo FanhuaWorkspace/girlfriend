@@ -1709,14 +1709,15 @@ body::after {
 }
 /* ---------- 手机端细节修正：标题内移 / 刷新钮 / 导航滚动 ---------- */
 @media (max-width: 768px) {
-  .main { padding: 0 16px 30px; }
+  .main { padding: 0 18px 30px; }
 
   /* 标题整体往里，拉开与屏幕边缘的距离 */
   .topbar {
     flex-direction: column; align-items: stretch; gap: 2px;
     padding: 10px 2px 10px;
   }
-  .topbar h1 { font-size: 20px; padding-left: 26px; }
+  /* 整体右移：用 margin 带动 ✦ 装饰与标题下划线一起移动 */
+  .topbar h1 { font-size: 20px; padding-left: 26px; margin-left: 26px; }
   .topbar-actions {
     width: 100%; justify-content: space-between; padding: 0 2px;
   }
