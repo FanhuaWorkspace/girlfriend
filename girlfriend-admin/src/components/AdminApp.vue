@@ -28,6 +28,7 @@ const defCurrent = ref(null);
 const defHint = ref('');
 const defPreview = ref('');
 const schemaInfo = ref(null);
+const allPersonas = ref([]);
 const conversations = ref([]);
 const activeConversation = ref('');
 const messages = ref([]);
@@ -184,6 +185,7 @@ async function loadMessages(publicId) {
 async function loadDefinitions() {
   if (!persona.value) return;
   try {
+    allPersonas.value = await api('/personas').catch(() => []);
     defVersions.value = await api(`/personas/${persona.value.publicId}/definitions`);
     if (!schemaInfo.value) {
       schemaInfo.value = await api('/character-framework/schema').catch(() => null);
@@ -229,6 +231,18 @@ async function validateDefinition() {
       body: JSON.stringify({ format: defFormat.value, content: defContent.value }),
     });
     defHint.value = `解析出 ${res.sectionCount} 个章节，其中未识别 ${res.unknownSectionCount} 个（会按 custom 保留）`;
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+
+async function switchPersona(publicId) {
+  if (!confirm('切换后全局活动角色会变更，当前角色将被停用。继续？')) return;
+  try {
+    await api(`/personas/${publicId}/activate`, { method: 'POST', body: '{}' });
+    persona.value = await api('/personas/active');
+    await loadDefinitions();
+    flash('已切换活动角色');
   } catch (e) {
     error.value = e.message;
   }
@@ -853,6 +867,22 @@ watch(view, (v) => {
             <p class="hint" style="margin-top: 10px;">
               角色内容通过下方的「角色定义」导入并激活管理，旧的字段编辑表单已移除。
             </p>
+          </div>
+
+          <div class="card">
+            <div class="row between">
+              <strong>角色切换</strong>
+              <span class="sub">同一时刻只有一个活动角色</span>
+            </div>
+            <div v-for="p in allPersonas" :key="p.publicId" class="row between"
+                 style="border-top: 1px solid var(--border-soft); padding-top: 8px; margin-top: 8px;">
+              <div>
+                <span class="tag" :class="p.enabled ? '' : 'warn'">{{ p.enabled ? '活动中' : '已停用' }}</span>
+                <strong style="margin-left: 6px;">{{ p.name }}</strong>
+                <span class="sub">v{{ p.version }}</span>
+              </div>
+              <button v-if="!p.enabled" class="mini ghost" @click="switchPersona(p.publicId)">切换为当前</button>
+            </div>
           </div>
 
           <div class="card">

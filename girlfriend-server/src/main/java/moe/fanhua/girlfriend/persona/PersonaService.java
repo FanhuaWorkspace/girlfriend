@@ -42,6 +42,32 @@ public class PersonaService {
     }
 
     @Transactional(readOnly = true)
+    public List<PersonaView> list() {
+        return repository.findAll().stream().map(this::toView).toList();
+    }
+
+    /**
+     * 全局切换活动角色（方案 X）：目标 enabled=1，其余 enabled=0。
+     * 行锁保证并发切换不会出现两个活动角色。
+     */
+    @Transactional
+    public PersonaView switchActive(String publicId) {
+        PersonaEntity target = repository.findByPublicIdForUpdate(publicId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "角色不存在"));
+        if (target.isEnabled()) {
+            return toView(target);
+        }
+        for (PersonaEntity other : repository.findByEnabledTrueOrderByIdAsc()) {
+            other.disable();
+            repository.save(other);
+        }
+        target.enable();
+        repository.save(target);
+        log.info("active persona switched to {}", publicId);
+        return toView(target);
+    }
+
+    @Transactional(readOnly = true)
     public PersonaView get(String publicId) {
         return toView(find(publicId));
     }

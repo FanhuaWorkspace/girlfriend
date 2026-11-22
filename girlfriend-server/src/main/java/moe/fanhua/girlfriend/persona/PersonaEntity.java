@@ -78,6 +78,16 @@ public class PersonaEntity {
         return e;
     }
 
+    public void enable() {
+        this.enabled = true;
+        this.updatedAt = Instant.now();
+    }
+
+    public void disable() {
+        this.enabled = false;
+        this.updatedAt = Instant.now();
+    }
+
     public void applyConfig(String name, String configJson) {
         this.name = name;
         this.config = configJson;

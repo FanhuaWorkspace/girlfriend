@@ -176,7 +176,7 @@ flowchart TB
 | P3 映射引擎 | ✅ | `SectionMapper` 取代 `DefinitionNormalizer`；映射规则来自 schema；preview 仍 2899 且字节一致 |
 | P4 UI 渲染 | ✅ | 后台拉 `/character-framework/schema`，章节标签/统计由 schema 驱动 |
 | P5 角色包 | ✅ | manifest+bible 导入、按名复用、幂等去重、CLI 脚本 |
-| P6 多角色 | ⏳ | 待 P5 |
-| P7 冻结 | ⏳ | — |
+| P6 多角色（方案 X） | ✅ | `GET /personas` + `POST /personas/{id}/activate`，行锁保证唯一活动角色；后台切换卡片 |
+| P7 冻结 | ✅ | `CHARACTER_FRAMEWORK_ACCEPTANCE.md`，标签 `v2.0-character-framework` |
 
-测试：**185 passed**（schema 5 + mapper 6 + pack 6）。
+测试：**188 passed**（schema 5 + mapper 6 + pack 6 + persona 切换 3）。

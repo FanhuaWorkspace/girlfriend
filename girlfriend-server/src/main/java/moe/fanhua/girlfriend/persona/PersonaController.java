@@ -26,6 +26,16 @@ public class PersonaController {
         return ApiResponse.ok(personaService.active());
     }
 
+    @GetMapping
+    public ApiResponse<java.util.List<PersonaView>> list() {
+        return ApiResponse.ok(personaService.list());
+    }
+
+    @PostMapping("/{publicId}/activate")
+    public ApiResponse<PersonaView> activate(@PathVariable String publicId) {
+        return ApiResponse.ok(personaService.switchActive(publicId));
+    }
+
     @GetMapping("/{publicId}")
     public ApiResponse<PersonaView> get(@PathVariable String publicId) {
         return ApiResponse.ok(personaService.get(publicId));
