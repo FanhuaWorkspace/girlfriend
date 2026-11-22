@@ -65,6 +65,19 @@ public class PersonaEntity {
         return enabled;
     }
 
+    /** 创建新角色（角色包导入用）。currentVersion 从 0 开始，首次 applyConfig 后为 1。 */
+    public static PersonaEntity create(String publicId, String name, String configJson, boolean enabled) {
+        PersonaEntity e = new PersonaEntity();
+        e.publicId = publicId;
+        e.name = name;
+        e.config = configJson;
+        e.currentVersion = 0;
+        e.enabled = enabled;
+        e.createdAt = Instant.now();
+        e.updatedAt = Instant.now();
+        return e;
+    }
+
     public void applyConfig(String name, String configJson) {
         this.name = name;
         this.config = configJson;

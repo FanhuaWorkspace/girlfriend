@@ -175,8 +175,8 @@ flowchart TB
 | P2 注册表 | ✅ | `SectionSchemaRegistry` / `CharacterSchemaLoader` / `/api/v1/character-framework/schema`；Prompt 注入策略改由 schema 决定 |
 | P3 映射引擎 | ✅ | `SectionMapper` 取代 `DefinitionNormalizer`；映射规则来自 schema；preview 仍 2899 且字节一致 |
 | P4 UI 渲染 | ✅ | 后台拉 `/character-framework/schema`，章节标签/统计由 schema 驱动 |
-| P5 角色包 | ⏳ | 待 P3 |
+| P5 角色包 | ✅ | manifest+bible 导入、按名复用、幂等去重、CLI 脚本 |
 | P6 多角色 | ⏳ | 待 P5 |
 | P7 冻结 | ⏳ | — |
 
-测试：**179 passed**（schema 5 个 + mapper 6 个）。
+测试：**185 passed**（schema 5 + mapper 6 + pack 6）。

@@ -110,3 +110,32 @@ sections:
 3. 陈思宁 preview 与基线一致；
 4. schema 变更无需改 Java 代码；
 5. 未知章节仍以 `custom:标题` 保留。
+---
+
+## 8. 角色包（Character Pack）
+
+```text
+character-packs/<name>/
+  manifest.yaml   # 元数据 + 默认参数
+  bible.md        # 角色定义正文
+```
+
+manifest 字段：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `name` | ✅ | 角色名；同名角色已存在时**复用**，不重复创建 |
+| `version` | — | 包版本，写入定义版本备注 |
+| `schemaVersion` | ✅ | 必须等于运行时 schema 版本（当前 2） |
+| `format` | — | 默认 `MARKDOWN` |
+| `personaPublicId` | — | 指定导入到已有角色；省略则按 `name` 复用/创建 |
+| `activate` | — | `true` 时导入后立即激活，默认 `false` |
+| `defaults` | — | 新建角色时的初始 `PersonaConfig`（traits/背景/参数/边界） |
+
+接口：
+
+- `POST /api/v1/character-packs/import`（JSON：`{manifest, bible}`）
+- `POST /api/v1/character-packs/import/upload`（multipart：`manifest` + `bible`）
+- CLI：`scripts/import-character-pack.ps1 -PackDir character-packs/chen-sining -Password ***`
+
+幂等：同一角色内相同正文 → `duplicate=true`，不新建版本；同名角色 → 复用。
