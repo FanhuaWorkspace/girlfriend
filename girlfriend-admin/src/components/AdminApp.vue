@@ -1706,6 +1706,31 @@ body::after {
 @media (hover: none) {
   .card:hover, .list li:hover, button:hover { transform: none; }
   button { min-height: 40px; }
+}
+/* ---------- 手机端细节修正：标题内移 / 刷新钮 / 导航滚动 ---------- */
+@media (max-width: 768px) {
+  .main { padding: 0 16px 30px; }
+
+  /* 标题整体往里，拉开与屏幕边缘的距离 */
+  .topbar {
+    flex-direction: column; align-items: stretch; gap: 2px;
+    padding: 10px 2px 10px;
+  }
+  .topbar h1 { font-size: 20px; padding-left: 26px; }
+  .topbar-actions {
+    width: 100%; justify-content: space-between; padding: 0 2px;
+  }
+  .topbar-actions .sub { font-size: 11px; opacity: .75; }
+  .topbar-actions button { margin-right: 2px; }
+
+  /* 顶部滑动栏：右侧留出呼吸空间 + 渐隐提示可滑动 */
+  .side { padding: 8px 8px 8px 10px; }
+  .side nav {
+    padding-right: 20px;
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+  .side nav button { flex: 0 0 auto; }
 }</style>
 
 
