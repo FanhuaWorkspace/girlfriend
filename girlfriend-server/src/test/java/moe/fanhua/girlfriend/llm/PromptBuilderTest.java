@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
 class PromptBuilderTest {
 
     /** 默认关闭定义注入，保证原有分层断言不受影响 */
-    private final PromptBuilder builder = new PromptBuilder(null, false, 0);
+    private final PromptBuilder builder = new PromptBuilder(null, false, 0, null);
 
     private PersonaConfig persona() {
         return new PersonaConfig(
@@ -88,7 +88,7 @@ class PromptBuilderTest {
         CharacterDefinitionProvider definitionProvider = mock(CharacterDefinitionProvider.class);
         when(provider.getIfAvailable()).thenReturn(definitionProvider);
         when(definitionProvider.current("persona-1")).thenReturn(Optional.of(detail));
-        return new PromptBuilder(provider, true, maxChars);
+        return new PromptBuilder(provider, true, maxChars, null);
     }
 
     private CharacterDefinitionService.VersionDetail detail(List<CharacterDefinitionService.SectionView> sections) {

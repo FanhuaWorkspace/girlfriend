@@ -22,14 +22,17 @@ public class PromptBuilder {
     private final org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.persona.definition.CharacterDefinitionProvider> definitionProvider;
     private final boolean injectionEnabled;
     private final int maxDefinitionChars;
+    private final moe.fanhua.girlfriend.persona.schema.SectionSchemaRegistry schemaRegistry;
 
     public PromptBuilder(
             org.springframework.beans.factory.ObjectProvider<moe.fanhua.girlfriend.persona.definition.CharacterDefinitionProvider> definitionProvider,
             @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.enabled:true}") boolean injectionEnabled,
-            @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.max-chars:4000}") int maxDefinitionChars) {
+            @org.springframework.beans.factory.annotation.Value("${app.character.prompt-injection.max-chars:4000}") int maxDefinitionChars,
+            moe.fanhua.girlfriend.persona.schema.SectionSchemaRegistry schemaRegistry) {
         this.definitionProvider = definitionProvider;
         this.injectionEnabled = injectionEnabled;
         this.maxDefinitionChars = maxDefinitionChars;
+        this.schemaRegistry = schemaRegistry;
     }
 
     public List<LlmMessage> build(PromptInput input) {
@@ -81,7 +84,7 @@ public class PromptBuilder {
         }
         StringBuilder sb = new StringBuilder();
         for (var section : detail.sections()) {
-            if (section.content() == null || section.content().isBlank() || CORE_KEYS.contains(section.key())) {
+            if (section.content() == null || section.content().isBlank() || skipInjection(section.key())) {
                 continue;
             }
             // 文档头部元数据（Document/Version/Status…）不是角色设定，跳过
@@ -96,6 +99,16 @@ public class PromptBuilder {
             sb.append(piece);
         }
         return sb.isEmpty() ? null : "【角色补充设定】（定义 v" + detail.versionNumber() + "）\n" + sb;
+    }
+
+    /** schema 优先；schema 不可用时回落旧的 CORE_KEYS 行为。 */
+    private boolean skipInjection(String key) {
+        if (schemaRegistry != null) {
+            var policy = schemaRegistry.policy(key);
+            return policy == moe.fanhua.girlfriend.persona.schema.CharacterSchema.PromptPolicy.CORE
+                    || policy == moe.fanhua.girlfriend.persona.schema.CharacterSchema.PromptPolicy.NEVER;
+        }
+        return CORE_KEYS.contains(key);
     }
 
     private String baseRules(String name) {

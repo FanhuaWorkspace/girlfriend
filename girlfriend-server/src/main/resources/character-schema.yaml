@@ -1,0 +1,187 @@
+version: 2
+# Character Framework schema（v2）
+# 约定：key 冻结为 v1 契约的 12 类；新增能力优先改 aliases / prompt / map。
+sections:
+  - key: identity
+    label: 基础身份
+    cardinality: multi
+    prompt: core
+    map:
+      target: name
+      extract: name-line
+    aliases:
+      - identity
+      - 身份
+      - 基础身份
+      - 姓名
+      - 中文姓名
+      - 中文名
+      - 本名
+      - 全名
+      - 名字
+
+  - key: personality
+    label: 人格特征
+    cardinality: multi
+    prompt: core
+    map:
+      target: traits
+      extract: bullet-head
+    aliases:
+      - personality
+      - 人格
+      - 性格
+      - 人格特征
+      - 核心人格
+      - 人格设定
+      - 性格特征
+
+  - key: personality_parameters
+    label: 人格参数
+    cardinality: multi
+    prompt: core
+    map:
+      target: replyLength
+      extract: kv-enum
+    aliases:
+      - personality_parameters
+      - 人格参数
+      - bigfive
+      - bigfive人格参数
+      - 大五人格
+      - openness
+      - 开放性
+      - conscientiousness
+      - 尽责性
+      - extraversion
+      - 外向性
+      - agreeableness
+      - 宜人性
+      - neuroticism
+      - 神经质
+
+  - key: background
+    label: 个人背景
+    cardinality: multi
+    prompt: core
+    map:
+      target: background
+      extract: join
+    aliases:
+      - background
+      - 背景
+      - 个人背景
+      - 基本背景
+      - 家庭背景
+      - 经历
+      - 生活背景
+      - 成长经历
+
+  - key: interests
+    label: 兴趣爱好
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 1.0
+    aliases:
+      - interests
+      - 兴趣
+      - 爱好
+      - 兴趣爱好
+      - 兴趣与爱好
+      - 医学与科学
+      - 人工智能与计算机
+      - 文学与艺术
+      - 音乐
+      - 自然与季节
+
+  - key: appearance
+    label: 外貌与视觉设定
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 1.0
+    aliases:
+      - appearance
+      - 外貌
+      - 外观
+      - 外貌设定
+      - 形象
+      - 整体形象
+      - 头发
+      - 眼睛与面部
+      - 服装
+      - 鞋履与配饰
+
+  - key: communication
+    label: 表达方式
+    cardinality: multi
+    prompt: core
+    map:
+      target: languageStyle
+      extract: join
+    aliases:
+      - communication
+      - 表达
+      - 表达方式
+      - 说话方式
+      - 沟通
+      - 表达与沟通
+      - 表达风格
+      - 语言习惯
+      - 对话行为
+
+  - key: social
+    label: 社交与人际关系
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 0.8
+    aliases:
+      - social
+      - 社交
+      - 人际关系
+      - 社交与人际关系
+
+  - key: values
+    label: 价值观
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 1.0
+    aliases:
+      - values
+      - 价值观
+      - 价值观与原则
+      - 原则
+
+  - key: autonomy
+    label: 自主发挥规则
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 0.9
+    aliases:
+      - autonomy
+      - 自主发挥
+      - 自主发挥规则
+      - 自主性
+      - 自主
+      - 模型自主补全规则
+      - 模型自主性
+      - 自由发挥
+
+  - key: consistency
+    label: 人格一致性规则
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 0.8
+    aliases:
+      - consistency
+      - 一致性
+      - 人格一致性规则
+      - 人物一致性
+      - 设定一致性
+
+  - key: custom
+    label: 自定义章节
+    cardinality: multi
+    prompt: supplement
+    budgetWeight: 0.6
+    dynamicKey: true
+    aliases: []
