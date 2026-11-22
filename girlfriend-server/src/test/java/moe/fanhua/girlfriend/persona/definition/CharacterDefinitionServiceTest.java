@@ -53,10 +53,13 @@ class CharacterDefinitionServiceTest {
         when(versionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(versionRepository.maxVersionNumber(1L)).thenReturn(0);
 
+        var schemaRegistry = new moe.fanhua.girlfriend.persona.schema.SectionSchemaRegistry(
+                new moe.fanhua.girlfriend.persona.schema.CharacterSchemaLoader());
         service = new CharacterDefinitionService(personaRepository, personaVersionRepository,
                 versionRepository, sectionRepository, new DefinitionValidator(
                 new DefinitionParserRegistry(List.of(new MarkdownDefinitionParser(),
-                        new JsonDefinitionParser(), new YamlDefinitionParser())), 1048576));
+                        new JsonDefinitionParser(), new YamlDefinitionParser())), 1048576),
+                new moe.fanhua.girlfriend.persona.schema.SectionMapper(schemaRegistry));
     }
 
     @Test

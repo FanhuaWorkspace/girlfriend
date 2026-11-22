@@ -173,10 +173,10 @@ flowchart TB
 | P0 基线 | ✅ | preview 基线 2899 字符（sha256 `dbc4193a…`），部署前后**字节级一致** |
 | P1 规范 | ✅ | `CHARACTER_FRAMEWORK_SPEC.md` + `character-schema.yaml`（v2，12 章节） |
 | P2 注册表 | ✅ | `SectionSchemaRegistry` / `CharacterSchemaLoader` / `/api/v1/character-framework/schema`；Prompt 注入策略改由 schema 决定 |
-| P3 映射引擎 | ⏳ | 下一步：把 `DefinitionNormalizer` 的 switch 迁到 `SectionMapper` |
-| P4 UI 渲染 | ⏳ | 待 P2 稳定后接 schema API |
+| P3 映射引擎 | ✅ | `SectionMapper` 取代 `DefinitionNormalizer`；映射规则来自 schema；preview 仍 2899 且字节一致 |
+| P4 UI 渲染 | ✅ | 后台拉 `/character-framework/schema`，章节标签/统计由 schema 驱动 |
 | P5 角色包 | ⏳ | 待 P3 |
 | P6 多角色 | ⏳ | 待 P5 |
 | P7 冻结 | ⏳ | — |
 
-测试：**179 passed**（新增 5 个 schema 用例）。
+测试：**179 passed**（schema 5 个 + mapper 6 个）。

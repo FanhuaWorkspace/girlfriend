@@ -27,6 +27,7 @@ const defVersions = ref([]);
 const defCurrent = ref(null);
 const defHint = ref('');
 const defPreview = ref('');
+const schemaInfo = ref(null);
 const conversations = ref([]);
 const activeConversation = ref('');
 const messages = ref([]);
@@ -184,6 +185,9 @@ async function loadDefinitions() {
   if (!persona.value) return;
   try {
     defVersions.value = await api(`/personas/${persona.value.publicId}/definitions`);
+    if (!schemaInfo.value) {
+      schemaInfo.value = await api('/character-framework/schema').catch(() => null);
+    }
     defCurrent.value = await api(`/personas/${persona.value.publicId}/definitions/current`).catch(() => null);
   } catch (e) {
     defVersions.value = [];
@@ -228,6 +232,12 @@ async function validateDefinition() {
   } catch (e) {
     error.value = e.message;
   }
+}
+
+function labelOf(key) {
+  const section = schemaInfo.value?.sections?.find((s) => s.key === key || (key || '').startsWith('custom:'));
+  if (!section) return key;
+  return section.label || section.key;
 }
 
 async function previewDefinition() {
@@ -856,14 +866,14 @@ watch(view, (v) => {
                 <div>
                   <span class="tag">当前 v{{ defCurrent.versionNumber }}</span>
                   <span class="tag warn">{{ defCurrent.sourceFormat }}</span>
-                  <span class="sub">{{ defCurrent.sections.length }} 个章节</span>
+                  <span class="sub">{{ defCurrent.sections.length }} 章 · 已知 {{ defCurrent.sections.filter((s) => s.known).length }} · 自定义 {{ defCurrent.sections.filter((s) => !s.known).length }}</span>
                 </div>
                 <span class="sub">{{ defCurrent.activatedAt }}</span>
               </div>
               <div class="row" style="margin-top: 8px; flex-wrap: wrap;">
                 <span v-for="s in defCurrent.sections" :key="s.key + s.order"
                       class="tag" :class="s.known ? '' : 'warn'">
-                  {{ s.known ? s.title : '未知:' + s.title }}
+                  {{ s.known ? labelOf(s.key) : '未知:' + s.title }}
                 </span>
               </div>
             </div>

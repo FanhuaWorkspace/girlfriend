@@ -40,17 +40,20 @@ public class CharacterDefinitionService {
     private final PersonaDefinitionVersionRepository versionRepository;
     private final PersonaDefinitionSectionRepository sectionRepository;
     private final DefinitionValidator validator;
+    private final moe.fanhua.girlfriend.persona.schema.SectionMapper sectionMapper;
 
     public CharacterDefinitionService(PersonaRepository personaRepository,
                                       PersonaVersionRepository personaVersionRepository,
                                       PersonaDefinitionVersionRepository versionRepository,
                                       PersonaDefinitionSectionRepository sectionRepository,
-                                      DefinitionValidator validator) {
+                                      DefinitionValidator validator,
+                                      moe.fanhua.girlfriend.persona.schema.SectionMapper sectionMapper) {
         this.personaRepository = personaRepository;
         this.personaVersionRepository = personaVersionRepository;
         this.versionRepository = versionRepository;
         this.sectionRepository = sectionRepository;
         this.validator = validator;
+        this.sectionMapper = sectionMapper;
     }
 
     // ---------------------------------------------------------------- 视图
@@ -106,7 +109,7 @@ public class CharacterDefinitionService {
     public ValidationResult validateOnly(DefinitionFormat format, String rawContent) {
         DefinitionSections.Parsed parsed = validator.validate(rawContent, format);
         PersonaConfig base = JsonCodec.read(findActivePersona().getConfig(), PersonaConfig.class);
-        PersonaConfig preview = DefinitionNormalizer.merge(base, parsed.sections());
+        PersonaConfig preview = sectionMapper.map(base, inputs(parsed.sections()));
         int unknown = (int) parsed.sections().stream().filter(s -> !s.known()).count();
         return new ValidationResult(parsed.sections().size(), unknown,
                 parsed.sections().stream().map(this::sectionView).toList(), preview);
@@ -159,7 +162,7 @@ public class CharacterDefinitionService {
 
         List<DefinitionSections.Section> sections = loadSections(target.getId());
         PersonaConfig base = JsonCodec.read(persona.getConfig(), PersonaConfig.class);
-        PersonaConfig merged = DefinitionNormalizer.merge(base, sections);
+        PersonaConfig merged = sectionMapper.map(base, inputs(sections));
         List<String> errors = merged.validate();
         if (!errors.isEmpty()) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED,
@@ -187,6 +190,13 @@ public class CharacterDefinitionService {
     }
 
     // ---------------------------------------------------------------- 内部
+
+    private java.util.List<moe.fanhua.girlfriend.persona.schema.SectionMapper.SectionInput> inputs(
+            List<DefinitionSections.Section> sections) {
+        return sections.stream()
+                .map(s -> new moe.fanhua.girlfriend.persona.schema.SectionMapper.SectionInput(s.key(), s.content()))
+                .toList();
+    }
 
     private PersonaEntity findPersona(String publicId) {
         return personaRepository.findByPublicId(publicId)
