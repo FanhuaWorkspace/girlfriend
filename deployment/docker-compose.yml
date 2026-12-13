@@ -171,6 +171,8 @@ services:
       - ./data/napcat/qq:/app/.config/QQ
     ports:
       - "127.0.0.1:6099:6099"
+      # 仅本机：供保活脚本探测 OneBot 登录态
+      - "127.0.0.1:3000:3000"
     mem_limit: 512m
     logging:
       driver: json-file

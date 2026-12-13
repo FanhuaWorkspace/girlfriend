@@ -58,3 +58,6 @@ __pycache__/
 
 # 本地 Maven 仓库（构建缓存，不入库）
 .maven-repo/
+
+# 运行时状态（保活心跳等）
+deployment/state/
